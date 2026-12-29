@@ -39,6 +39,16 @@ cloudflared tunnel --url http://localhost:8080
 
 Scegli una regione vicina a voi (per l'Italia, Francoforte o Milano): il ritardo è la cosa che si sente di più.
 
+### Come pagina su claude.ai
+
+Lo stesso gioco può vivere in una pagina pubblicata su claude.ai, senza alcun server: i due telefoni si parlano attraverso la stanza condivisa della pagina (`client/src/net/claude.js`). Chi entra deve avere un account Claude ed essere invitato alla pagina. In questa versione l'arbitro della partita gira sul telefono di chi crea la stanza; con il server Node, invece, l'arbitro è il server.
+
+```bash
+node tools/build.mjs --claude
+```
+
+Il risultato è in `dist-claude/` (là i file binari non sono ammessi, quindi modelli e geometrie diventano JSON).
+
 | Variabile | Significato | Valore iniziale |
 | --- | --- | --- |
 | `PORT` | porta | `8080` |
