@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { SkeletonUtils } from './skel.js';
 import { Rig, POSES } from './rig.js';
-import { WR, HoldPose, WeaponModel, sm, bump } from './weaponrig.js';
+import { WR, HoldPose, WeaponModel, sm, bump, lensMat } from './weaponrig.js';
 import { W } from '../../../shared/weapons.js';
 import { CAMOS } from './soldier.js';
 import { clamp } from '../../../shared/math.js';
@@ -25,7 +25,7 @@ export class Viewmodel {
   setArms(skin) { const c = CAMOS[(skin && skin.camo) || 'orig'] || CAMOS.orig; this.camo.uCamoK.value = c.k; if (c.c) c.c.forEach((x, i) => this.camo.uCamo.value[i].fromArray(x)); }
   async model(key) {
     if (this.models[key]) return this.models[key]; const names = { ak47: ['ak47', 'ak47mag'], sr762: ['sr762', 'sr762acc'] }[key] || [key]; const [g, ...T] = await Promise.all([this.a.glb(`models/${key}.glb`), ...names.map((n) => this.a.pbr(n))]); if (this.models[key]) return this.models[key]; const M = {};
-    names.forEach((n, i) => { M[n] = this.g.mat({ name: 'vm_' + n, c: T[i].c, n: T[i].n, probe: this.probe, vm: true, nofog: true }); }); const m = new WeaponModel(key, g, (n) => M[n.split('.')[0]] || (/glass/.test(n) ? (this.glass ||= this.g.mat({ tint: [0.02, 0.025, 0.03], probe: this.probe, vm: true, nofog: true, rough: 0.1 })) : M[names[0]])); m.meshes.forEach((x) => { x.renderOrder = -10; }); this.models[key] = m; return m;
+    names.forEach((n, i) => { M[n] = this.g.mat({ name: 'vm_' + n, c: T[i].c, n: T[i].n, probe: this.probe, vm: true, nofog: true }); }); const m = new WeaponModel(key, g, (n) => M[n.split('.')[0]] || (n === 'lens' ? (this.lens ||= lensMat(this.g.U, (this.eyeL = new V3()), true)) : /glass/.test(n) ? (this.glass ||= this.g.mat({ tint: [0.02, 0.025, 0.03], probe: this.probe, vm: true, nofog: true, rough: 0.1 })) : M[names[0]])); m.meshes.forEach((x) => { x.renderOrder = x.material === this.lens ? -9 : -10; }); this.models[key] = m; return m;
   }
   /** cambia arma mostrata (il modello deve essere stato precaricato, altrimenti appare appena pronto) */
   setWeapon(key) { if (this.key === key) return; this.key = key; const m = this.models[key]; if (m) this.show(m); else this.model(key).then((x) => { if (this.key === key) this.show(x); }); }
@@ -42,7 +42,7 @@ export class Viewmodel {
     // camminata, corsa, respiro
     const sp = Math.min(1.5, st.speed / 4.5) * (st.ground && !st.slide ? 1 : 0); this.bob += dt * (st.sprint ? 10.6 : 8.4) * (0.35 + 0.65 * Math.min(1, sp)) * (sp > 0.05 ? 1 : 0); this.bobA = k(this.bobA || 0, sp, 8); const b = this.bob, am = this.bobA * (1 - 0.90 * ads), sk = this.sprintK * hk; pos.x += Math.cos(b) * 0.0075 * am * (1 + sk * 1.6); pos.y += -Math.abs(Math.sin(b)) * 0.0085 * am * (1 + sk) + 0.004 * am; rot.z += Math.cos(b) * 0.016 * am * (1 + sk * 1.2); rot.y += Math.cos(b) * 0.012 * am * (1 + sk * 2); rot.x += Math.sin(b * 2) * 0.007 * am * (1 + sk * 1.5);
     const br = Math.sin(this.t * 1.55), b2 = Math.sin(this.t * 0.93 + 1); pos.y += br * 0.0016 * (1 - 0.75 * ads); rot.x += br * 0.0032 * (1 - 0.8 * ads); rot.z += b2 * 0.005 * (1 - 0.8 * ads);
-    if (sk > 0.001) { const pis = R.cls === 'pistol'; pos.x += (pis ? -0.035 : -0.055) * sk; pos.y += (pis ? -0.045 : -0.030) * sk; pos.z += 0.045 * sk; rot.x += (pis ? 0.55 : -0.22) * sk; rot.y += (pis ? 0.15 : 0.72) * sk; rot.z += (pis ? 0.10 : 0.20) * sk; }
+    if (sk > 0.001) { const pis = R.cls === 'pistol'; pos.x += (pis ? -0.035 : -0.012) * sk; pos.y += (pis ? -0.045 : -0.022) * sk; pos.z += (pis ? 0.045 : 0.012) * sk; rot.x += (pis ? 0.55 : 0.16) * sk; rot.y += (pis ? 0.15 : 0.66) * sk; rot.z += (pis ? 0.10 : 0.34) * sk; if (w.key === 'ksr29') { pos.x += 0.035 * sk; pos.y -= 0.055 * sk; pos.z -= 0.04 * sk; } }
     if (this.slK > 0.001) { pos.y += -0.02 * this.slK; rot.z += 0.30 * this.slK * hk; pos.x -= 0.02 * this.slK * hk; } pos.y += 0.012 * this.airK * hk; rot.x += -0.05 * this.airK * hk;
     // inerzia della visuale
     const sl = 1 - 0.72 * ads; s.sx.step(dt, clamp(-st.dyaw * 0.055, -0.055, 0.055) * sl); s.sy.step(dt, clamp(-st.dpitch * 0.05, -0.045, 0.045) * sl); pos.x += s.sx.x * 0.35; pos.y += s.sy.x * 0.30; rot.y -= s.sx.x * 0.9; rot.x += -s.sy.x * 0.9; rot.z += s.sx.x * 1.6; const ld = s.land.step(dt); pos.y += ld * 0.09; rot.x += ld * 0.22;
@@ -57,7 +57,7 @@ export class Viewmodel {
     this.armRoot.rotation.set(0, Math.PI, 0); const sh = this.sh; this.armRoot.position.set(sh.x + pos.x * 0.25, -sh.y - 0.235 + pos.y * 0.30, sh.z + 0.10 + pos.z * 0.12); this.armRoot.updateMatrixWorld(true); const WM = this.wg.matrixWorld; _m.multiplyMatrices(WM, P.R); _pole.copy(PR).applyQuaternion(cam.quaternion); this.rig.arm('R', _m, _pole, 1, 1); _m.multiplyMatrices(WM, P.L); _pole.copy(PL).applyQuaternion(cam.quaternion); this.rig.arm('L', _m, _pole, 1, 1); this.rig.fingers('R', P.rp); this.rig.fingers('L', P.lp);
     // oggetti in mano: granata, cartuccia
     const N = this.nade; N.g.visible = !!P.nade && this.vis; if (P.nade) { this.handItem('L', N.g, 0.085, 0.062, -0.005, 1.4); if (N.p.pin) N.p.pin.o.visible = !!P.pin; } if (this.cur && this.cur.p.shell) { const so = this.cur.p.shell.o; so.visible = !!P.shell; if (P.shell) { _m.copy(WM).invert().multiply(this.handM('L', 0.115, 0.045, -0.012)); so.position.setFromMatrixPosition(_m); so.quaternion.set(0, 0, 0, 1); so.rotation.x = 0.35 * (1 - (P.shellK || 0)); } }
-    const hide = st.scoped; this.root.visible = this.vis && !hide; _v.fromArray(R.muzzle); this.muzzle.copy(_v).applyMatrix4(WM); _v.fromArray(R.eject); this.eject.copy(_v).applyMatrix4(WM); this.camKick.multiplyScalar(Math.exp(-dt * 16));
+    const hide = st.scoped; this.root.visible = this.vis && !hide; if (this.lens && w.key === 'm4a1') this.eyeL.copy(cam.position).applyMatrix4(_m.copy(WM).invert()); _v.fromArray(R.muzzle); this.muzzle.copy(_v).applyMatrix4(WM); _v.fromArray(R.eject); this.eject.copy(_v).applyMatrix4(WM); this.camKick.multiplyScalar(Math.exp(-dt * 16));
   }
   handM(side, x, y, z) { const H = this.rig.b[side + ' Hand']; H.updateWorldMatrix(true, false); return _m2.copy(H.matrixWorld).multiply(new M4().makeTranslation(x, y, z)); }
   handItem(side, o, x, y, z, rz) { const M = this.handM(side, x, y, z); _m.copy(this.root.matrixWorld).invert().multiply(M); _m.decompose(o.position, o.quaternion, _v); o.quaternion.multiply(_q.setFromAxisAngle(_v.set(0, 0, 1), rz)); }

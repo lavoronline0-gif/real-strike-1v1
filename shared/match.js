@@ -58,7 +58,7 @@ export class Match {
   step() {
     this.tick++; const live = this.phase === PHASE.LIVE;
     if (this.phase === PHASE.COUNTDOWN) { this.timer -= DT; if (this.timer <= 0) { this.phase = PHASE.LIVE; this.emit({ e: 'phase', v: PHASE.LIVE }, null); } }
-    else if (live && this.mode.time) { this.clock -= DT; if (this.clock <= 0) { this.clock = 0; this.timeUp(); } }
+    else if (live) { if (!this.mode.time) this.clock += DT; else { this.clock -= DT; if (this.clock <= 0) { this.clock = 0; this.timeUp(); } } } // senza limite di tempo: durata trascorsa
     for (const p of this.players) this.stepOne(p, live);
     if (live || this.phase === PHASE.OVER) { this.stepNades(); this.stepEnts(); }
     for (const p of this.players) { const h = p.hist[this.tick % HISTORY_TICKS], s = p.s; h.t = this.tick; h.x = s.x; h.y = s.y; h.z = s.z; h.yaw = s.yaw; h.crouch = s.crouch; h.slideT = s.slideT; h.alive = s.alive; }

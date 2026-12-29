@@ -1,0 +1,14 @@
+// Compila il gioco in dist/: bundle unico, stile, asset. "node tools/build.mjs [--dev]"
+import { build } from 'esbuild';
+import { rmSync, mkdirSync, cpSync, readFileSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
+import { join, dirname, extname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const R = join(dirname(fileURLToPath(import.meta.url)), '..'), D = join(R, process.env.OUT || 'dist'), dev = process.argv.includes('--dev'), t0 = Date.now();
+rmSync(D, { recursive: true, force: true }); mkdirSync(D, { recursive: true });
+const r = await build({ entryPoints: [join(R, 'client/src/main.js')], bundle: true, format: 'esm', outfile: join(D, 'app.js'), minify: !dev, sourcemap: dev ? 'inline' : false, target: ['es2021', 'safari15'], legalComments: 'none', logLevel: 'warning', metafile: true });
+await build({ entryPoints: [join(R, 'client/src/ui/style.css')], bundle: true, minify: !dev, outfile: join(D, 'style.css'), external: ['*.woff2', '*.webp'], logLevel: 'warning', target: ['safari15'] });
+cpSync(join(R, 'client/static'), D, { recursive: true, filter: (f) => !/\/(\.|_)[^/]*$/.test(f) });
+writeFileSync(join(D, 'index.html'), readFileSync(join(R, 'client/index.html'), 'utf8').replace('<!--head-->', ''));
+let n = 0, tot = 0, gz = 0; const walk = (d) => { for (const f of readdirSync(d)) { const p = join(d, f), s = statSync(p); if (s.isDirectory()) { walk(p); continue; } n++; tot += s.size; if (!dev && /\.(js|css|html|json|bin|glb|svg)$/.test(extname(f)) && s.size > 1500) { const z = gzipSync(readFileSync(p), { level: 9 }); if (z.length < s.size * 0.92) { writeFileSync(p + '.gz', z); gz += z.length; } } } }; walk(D);
+console.log(`dist pronto in ${((Date.now() - t0) / 1000).toFixed(1)} s: ${n} file, ${(tot / 1048576).toFixed(1)} MB, app.js ${(statSync(join(D, 'app.js')).size / 1024).toFixed(0)} KB${gz ? `, versioni compresse ${(gz / 1048576).toFixed(1)} MB` : ''}`);

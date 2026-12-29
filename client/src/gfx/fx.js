@@ -9,12 +9,12 @@ attribute vec4 iP,iM,iV,iA,iL; varying vec2 vU; varying vec4 vA,vL; varying floa
 void main(){ vec2 q=position.xy; vec3 X=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),Y=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]),Z=vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]); vec3 c=iP.xyz,w; float m=iV.w,s=sin(iM.x),k=cos(iM.x);
  if(m<.5){vec2 r=vec2(q.x*k-q.y*s,q.x*s+q.y*k)*iP.w;w=c+X*r.x+Y*r.y;vec2 l=vec2(dot(uSunDir,X),dot(uSunDir,Y));vS=vec3(l.x*k+l.y*s,-l.x*s+l.y*k,dot(uSunDir,Z));}
  else if(m>1.5&&m<2.5){vec3 n=iV.xyz,t=normalize(abs(n.y)>.9?vec3(1.,0.,0.):cross(n,vec3(0.,1.,0.))),b=cross(n,t);vec2 r=vec2(q.x*k-q.y*s,q.x*s+q.y*k)*iP.w;w=c+t*r.x+b*r.y;vS=vec3(0.,.5,.8);}
- else{vec3 d=iV.xyz,sd=normalize(cross(d,cameraPosition-c)+1e-5);if(m<1.5)w=c+d*q.x*iM.w+sd*q.y*iP.w;else if(m<3.5)w=c+d*(q.y+.78)*iM.w+sd*q.x*iP.w;else w=c+d*(q.x+.9)*iM.w+sd*q.y*iP.w;vS=vec3(0.,.6,.6);}
+ else{vec3 d=iV.xyz,sd=normalize(cross(d,cameraPosition-c)+1e-5);if(m<1.5){w=c+d*q.x*iM.w;w+=sd*q.y*min(iP.w,.0012+.0062*distance(w,cameraPosition));}else if(m<3.5)w=c+d*(q.y+.78)*iM.w+sd*q.x*iP.w;else w=c+d*(q.x+.9)*iM.w+sd*q.y*iP.w;vS=vec3(0.,.6,.6);}
  float cx=mod(iM.y,8.),cy=floor(iM.y/8.); vU=(vec2(cx,cy)+(vec2(q.x,-q.y)*.985+1.)*.5)/8.; vA=iA; vL=iL; vE=iM.z; vW=w; vA.a*=smoothstep(.12,.75,distance(c,cameraPosition)+(m<.5?0.:.6)); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`;
 const FS = /* glsl */`
 precision highp float; varying vec2 vU; varying vec4 vA,vL; varying float vE; varying vec3 vW; varying vec3 vS; uniform sampler2D uT; ${S.LIGHT_FN}
 void main(){ vec4 t=texture2D(uT,vU); float a=t.a*vA.a; float e=vE>0.?-log(1.-t.g*.985)*.67*vE:0.; if(a<.004&&e<.004)discard; vec2 w=abs(vS.xy)/(abs(vS.x)+abs(vS.y)+.2); float sh=w.x*(vS.x<0.?t.b:1.-t.b*.7)+w.y*(vS.y>0.?t.r:1.-t.r*.7); sh=mix(sh,.62,abs(vS.z)*.55);
- vec3 c=vA.rgb*(vL.rgb*(.45+.75*t.r)+uSunCol*vL.w*sh*.8); for(int i=0;i<2;i++){vec3 p=uPLp[i].xyz-vW;float d=dot(p,p);c+=vA.rgb*min(uPLc[i]*sq(clamp(1.-d*uPLp[i].w,0.,1.))/(1.+d*1.4)*.16,vec3(1.6));} c=applyFog(c,vW); vec3 g=(vec3(1.,.34,.065)*e+vec3(.95,.60,.27)*e*e*.42)*1.6;
+ vec3 c=vA.rgb*(vL.rgb*(.45+.75*t.r)+uSunCol*vL.w*sh*.8); for(int i=0;i<2;i++){vec3 p=uPLp[i].xyz-vW;float d=dot(p,p);vec3 l=uPLc[i]*sq(clamp(1.-d*uPLp[i].w,0.,1.))/(1.+d*1.4)*.16;c+=vA.rgb*l*min(1.,1.7/max(l.r,1e-3));} c=applyFog(c,vW); vec3 g=(vec3(1.,.34,.065)*e+vec3(.95,.60,.27)*e*e*.42)*1.6;
  #ifdef LDR_OUT
   vec3 o=pow(tone(c*uExp),vec3(1./2.2))*a+pow(tone(g*uExp),vec3(1./2.2)); gl_FragColor=vec4(o,a);
  #else

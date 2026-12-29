@@ -19,7 +19,7 @@ export class WsTransport {
 /** Autorità nella stessa pagina: allenamento offline e telefono che ospita la stanza Claude */
 export class LocalHost {
   constructor(code, maps, map, mode, onResult) { this.core = new RoomCore(code, { maps, defaultMap: map, now: () => performance.now(), rand: () => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] / 4294967296; }, onResult }); if (mode) this.core.set.mode = mode; this.timer = setInterval(() => this.core.update(), 1000 / 60); }
-  connect() { const t = { kind: 'local', redundancy: 0, onJSON() {}, onBin() {}, onClose() {} }; let me = null; const core = this.core, link = { sendJSON: (o) => { const s = JSON.stringify(o); queueMicrotask(() => t.onJSON(JSON.parse(s))); }, sendBin: (b) => queueMicrotask(() => t.onBin(b)), close: () => {} };
+  connect() { const t = { kind: 'local', redundancy: 0, host: this, onJSON() {}, onBin() {}, onClose() {} }; let me = null; const core = this.core, link = { sendJSON: (o) => { const s = JSON.stringify(o); queueMicrotask(() => t.onJSON(JSON.parse(s))); }, sendBin: (b) => queueMicrotask(() => t.onBin(b)), close: () => {} };
     t.sendJSON = (o) => { if (o.t === 'hello') { const p = core.join(link, o); if (p.err) link.sendJSON({ t: 'err', e: p.err }); else me = p; } else if (me) core.onJSON(me, JSON.parse(JSON.stringify(o))); }; t.sendBin = (b) => { if (me) core.onBin(me, b); }; t.open = async () => {}; t.close = () => { if (me) core.leave(me, true); this.stop(); }; return t; }
   stop() { clearInterval(this.timer); }
 }
