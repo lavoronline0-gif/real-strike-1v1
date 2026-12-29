@@ -6,6 +6,11 @@ import { gunzipSync } from 'three/examples/jsm/libs/fflate.module.js';
 /** dati compressi con gzip: decompressione del browser, o in JavaScript sui telefoni meno recenti */
 async function gunzip(b) { const h = new Uint8Array(b, 0, 2); if (h[0] !== 0x1f || h[1] !== 0x8b) return b; if (typeof DecompressionStream === 'function') { try { return await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); } catch (e) { /* si prova in JavaScript */ } } const u = gunzipSync(new Uint8Array(b)); return u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength); }
 
+/** Nella pagina ospitata da claude.ai i file binari non sono ammessi: la compilazione "--claude" li salva come JSON {type, encoding:'base64', data}. */
+const PAGE = typeof __CLAUDE_PAGE__ !== 'undefined' && __CLAUDE_PAGE__, BIN = /\.(bin|glb)$/;
+export const fileUrl = (u) => (PAGE && BIN.test(u) ? u + '.json' : u);
+const unb64 = (s) => { if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s).buffer; const b = atob(s), n = b.length, a = new Uint8Array(n); for (let i = 0; i < n; i++) a[i] = b.charCodeAt(i); return a.buffer; };
+
 const ua = navigator.userAgent, SAFARI = /^((?!chrome|android|crios).)*safari/i.test(ua) || /iPhone|iPad/.test(ua);
 export class Assets {
   constructor(gfx, base = '') { this.g = gfx; this.base = base; this.cache = new Map(); this.gltf = new GLTFLoader(); this.total = 0; this.done = 0; this.onProgress = null; this.live = 0; this.q = []; }
@@ -13,7 +18,7 @@ export class Assets {
   resetProgress() { this.total = this.done = 0; }
   once(k, f) { let p = this.cache.get(k); if (!p) { p = this.track(f()); this.cache.set(k, p); p.catch(() => this.cache.delete(k)); } return p; }
   async slot(f) { while (this.live >= 8) await new Promise((r) => this.q.push(r)); this.live++; try { return await f(); } finally { this.live--; const n = this.q.shift(); if (n) n(); } }
-  async raw(url, kind) { return this.slot(async () => { let err; for (let i = 0; i < 3; i++) { try { const r = await fetch(this.base + url); if (!r.ok) throw new Error(url + ' ' + r.status); return await r[kind](); } catch (e) { err = e; await new Promise((r) => setTimeout(r, 400 * (i + 1))); } } throw err; }); }
+  async raw(url, kind) { return this.slot(async () => { let err; for (let i = 0; i < 3; i++) { try { const u = fileUrl(url), r = await fetch(this.base + u); if (!r.ok) throw new Error(u + ' ' + r.status); return u === url ? await r[kind]() : unb64((await r.json()).data); } catch (e) { err = e; await new Promise((r) => setTimeout(r, 400 * (i + 1))); } } throw err; }); }
   json(url) { return this.once(url, () => this.raw(url, 'json')); }
   bin(url, gz) { return this.once(url, async () => { const b = await this.raw(url, 'arrayBuffer'); return gz ? gunzip(b) : b; }); }
   glb(url) { return this.once(url, async () => { const b = await this.raw(url, 'arrayBuffer'); return new Promise((ok, ko) => this.gltf.parse(b, '', ok, ko)); }); }

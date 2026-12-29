@@ -55,7 +55,7 @@ void main(){
 
 // funzioni condivise da tutti i materiali illuminati
 export const LIGHT_FN = /* glsl */`
-uniform vec3 uSunDir, uSunCol; uniform samplerCube uEnv; uniform vec4 uEnvP; // x intensità, y lod max, z luminanza media, w scala lightmap
+uniform vec3 uSunDir, uSunCol; uniform samplerCube uEnv; uniform vec3 uAmb; uniform vec4 uEnvP; // x intensità, y lod max, z luminanza media, w scala lightmap
 uniform vec3 uFogC, uFogS; uniform vec4 uFogP; // densità, quota base, decadimento, massimo
 uniform vec4 uPLp[2]; uniform vec3 uPLc[2]; uniform float uExp;
 float sq(float x){return x*x;}
@@ -192,6 +192,9 @@ void main(){
     #ifdef STATSHADOW
       if(sun>.001)sun*=statShadow(vWP+Ng*.03);
     #endif
+  #endif
+  #ifndef VIEWMODEL
+    amb=sqrt(amb*amb+uAmb*uAmb*(.78+.22*N.y)); // minimo di luce diffusa: gli angoli ciechi restano leggibili
   #endif
   #ifdef SHADOWS
     if(sun>.001)sun*=dynShadow(vWP+Ng*.012);

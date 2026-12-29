@@ -29,7 +29,7 @@ export class Menu {
 
   // ---------- pagine ----------
   main() {
-    const p = this.p, s = p.stats, L = p.last && Date.now() - p.last.t < 90000 ? p.last.code : null; const nv = (v, t, i) => `<button class="nv" data-a="go" data-v="${v}">${icon(i)}<b>${t}</b></button>`;
+    const p = this.p, s = p.stats, L = p.lastRoom(); const nv = (v, t, i) => `<button class="nv" data-a="go" data-v="${v}">${icon(i)}<b>${t}</b></button>`;
     return `<div class="pg main"><div class="logo"><b>REAL STRIKE</b><i>1V1</i></div><nav>${L ? `<button class="nv hot" data-a="rejoin" data-v="${esc(L)}"><b>Rientra in partita</b><span>Codice ${esc(L)}</span></button>` : ''}<button class="nv ${L ? '' : 'hot'}" data-a="go" data-v="play" data-s="uiok"><b>Gioca</b><span>Due telefoni, un codice</span></button>${nv('arsenal', 'Arsenale', 'gun')}${nv('soldier', 'Soldato', 'user')}${nv('stats', 'Statistiche', 'stats')}${nv('settings', 'Impostazioni', 'gear')}</nav><div class="who"><b>${esc(p.name)}</b><span>${s.wins} vittorie · ${s.kills} eliminazioni</span></div>${this.corner()}</div>`;
   }
   corner() { return `<div class="corner"><span class="st ${this.app.online === false ? 'bad' : this.app.online ? 'ok' : ''}">${icon('wifi')}${this.app.online === false ? 'Fuori linea' : this.app.online ? 'In linea' : 'Connessione…'}</span>${this.app.canFull() ? `<button data-a="full" aria-label="Schermo intero">${icon('full')}</button>` : ''}</div>`; }

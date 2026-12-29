@@ -5,7 +5,7 @@ import { LocalHost } from './transport.js';
 import { b64, unb64 } from '../../../shared/protocol.js';
 import { PROTOCOL } from '../../../shared/constants.js';
 
-const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', ROOM = (c) => 'rs1v1-' + c.toLowerCase(), BUDGET = 2700, SILENCE = 9000, enc = new TextEncoder(), sleep = (t) => new Promise((r) => setTimeout(r, t)), now = () => performance.now();
+const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', BUDGET = 2700, SILENCE = 9000, enc = new TextEncoder(), sleep = (t) => new Promise((r) => setTimeout(r, t)), now = () => performance.now();
 const rnd = () => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0]; }, isObj = (d) => !!d && typeof d === 'object';
 
 /** Canale tra due pagine dentro un oggetto di stato riscritto per intero: coda affidabile di messaggi + ultimo pacchetto binario */
@@ -23,15 +23,17 @@ export class Pipe {
   }
 }
 
-/** Stanza con nome + rientro automatico se la piattaforma la chiude */
+/** Tutte le pagine aperte condividono un'unica stanza della piattaforma: il campo "c" dello stato (il codice) dice chi gioca con chi.
+ *  Le stanze con nome non sono concesse ovunque, quindi non si usano. Lo stato è uno solo per pagina: scrive soltanto l'ultimo canale aperto. */
+const BLANK = { c: null, h: null, v: null, k: null, l: null, to: null, g: null, x: null }; let cur = null;
 class Channel {
-  constructor(ns, code) { this.ns = ns; this.name = ROOM(code); this.nr = null; this.tick = () => {}; this.dead = false; }
-  async open() { this.nr = await this.ns.join(this.name); this.un = this.nr.onPeers(() => this.tick(), (e) => this.lost(e)); return this; }
-  async lost(e) { if (this.dead) return; if (e && ['not_permitted', 'revoked', 'not_granted', 'capability_disabled', 'capability_removed'].includes(e.code)) { this.dead = true; this.onDead && this.onDead(); return; } this.nr = null; for (let i = 0; i < 20 && !this.dead && !this.nr; i++) { try { await this.open(); } catch (x) { await sleep(1500); } } if (!this.nr && !this.dead) { this.dead = true; this.onDead && this.onDead(); } }
-  peers() { return this.nr ? this.nr.peers() : []; }
-  me() { if (!this.id) { const p = this.peers().find((q) => q.sameTab); if (p) this.id = p.peer; } return this.id; }
-  set(o) { if (this.nr) this.nr.presence(o).catch((e) => { this.err = e && e.code; }); }
-  leave() { this.dead = true; const n = this.nr; this.nr = null; try { this.un && this.un(); } catch (e) { /* già chiusa */ } if (n) n.leave().catch(() => {}); }
+  constructor(ns, code) { this.ns = ns; this.code = code; this.tick = () => {}; this.dead = false; }
+  open() { if (cur && cur !== this) cur.leave(); cur = this; this.un = this.ns.onPeers(() => this.tick(), () => { if (this.dead) return; this.dead = true; this.onDead && this.onDead(); }); return this; }
+  all() { return this.ns.peers(); }
+  peers() { return this.ns.peers().filter((p) => isObj(p.presence) && p.presence.c === this.code); }
+  me() { if (!this.id) { const p = this.ns.peers().find((q) => q.sameTab); if (p) this.id = p.peer; } return this.id; }
+  set(o) { if (cur === this && !this.dead) this.ns.presence({ ...BLANK, c: this.code, ...o }).catch((e) => { this.err = e && e.code; }); }
+  leave() { if (this.dead) return; this.dead = true; try { this.un && this.un(); } catch (e) { /* già chiusa */ } if (cur === this) { cur = null; this.ns.presence({ ...BLANK }).catch(() => {}); } }
 }
 
 /** Telefono che entra: un solo canale verso chi ospita */
@@ -40,13 +42,13 @@ class Guest {
   sendJSON(o) { this.p.sendJSON(o); }
   sendBin(b) { this.p.sendBin(b); }
   poll() {
-    if (this.closed) return; const t = now(), h = this.ch.peers().find((q) => q.peer === this.host), me = this.ch.me();
+    if (this.closed) return; const t = now(), any = this.ch.all().find((q) => q.peer === this.host), h = any && isObj(any.presence) && any.presence.c === this.ch.code ? any : null, me = this.ch.me(); if (any && !h) { if (t - (this.away ||= t) > 1500) { this.fail(4002); return; } } else this.away = 0; // chi ospita è ancora sulla pagina ma ha chiuso la stanza
     if (h && h.presence !== this.ref) { this.ref = h.presence; const l = isObj(h.presence.l) && me ? h.presence.l[me] : null; if (h.presence.x) { this.fail(4002); return; } this.seen = t; if (isObj(l) && l.p === this.p.s) this.p.in(l); if (this.closed) return; }
     if (t - this.seen > SILENCE) { this.fail(1006); return; } if (this.p.dirty || t - this.t > 700) { this.t = t; this.ch.set({ v: PROTOCOL, to: this.host, k: ++this.k, g: this.p.out() }); }
   }
   fail(c) { if (this.closed) return; this.stop(); this.ch.leave(); this.onClose(c); }
   stop() { this.closed = true; clearInterval(this.iv); }
-  close() { if (this.closed) return; this.ch.set({ g: this.p.out(), k: ++this.k, x: this.p.q.length ? undefined : 1 }); this.stop(); setTimeout(() => this.ch.leave(), 600); }
+  close() { if (this.closed) return; this.ch.set({ g: this.p.out(), k: ++this.k, x: this.p.q.length ? null : 1 }); this.stop(); setTimeout(() => this.ch.leave(), 600); }
 }
 
 /** Telefono che ospita: arbitro della partita + un canale per ogni pagina che si collega */
@@ -74,9 +76,9 @@ export function claudeRoom(app) {
     async transport(create, code) {
       const n = await get(); if (!n || bad) throw new Error('guest'); if (!(await up(9000))) throw new Error(bad ? 'guest' : 'net');
       try {
-        if (!create) { const ch = await new Channel(n, code).open(), t = now(); let h = null; while (!h && now() - t < 9000) { h = ch.peers().find((p) => !p.sameTab && p.presence && p.presence.h === 1 && !p.presence.x); if (!h) await sleep(60); } if (!h) { ch.leave(); throw new Error('noroom'); } return new Guest(ch, h.peer); }
+        if (!create) { const ch = new Channel(n, code).open(), t = now(); let h = null; while (!h && now() - t < 9000) { h = ch.peers().find((p) => !p.sameTab && p.presence && p.presence.h === 1 && !p.presence.x); if (!h) await sleep(60); } if (!h) { ch.leave(); throw new Error('noroom'); } return new Guest(ch, h.peer); }
         const maps = {}; await Promise.all(app.mapIds.map(async (id) => { maps[id] = await app.assets.json(`maps/${id}.col.json`); }));
-        for (let i = 0; i < 5; i++) { let c = ''; for (let j = 0; j < 5; j++) c += ABC[rnd() % 32]; const ch = await new Channel(n, c).open(); await sleep(500); if (ch.peers().some((p) => !p.sameTab)) { ch.leave(); continue; } const pr = app.prof, id = app.mapIds.includes(pr.map) ? pr.map : app.mapIds[0], lh = new LocalHost(c, maps, id, pr.mode), tr = lh.connect(); tr.kind = 'host'; return host(ch, lh.core, tr); } throw new Error('busy');
+        for (let i = 0; i < 5; i++) { let c = ''; for (let j = 0; j < 5; j++) c += ABC[rnd() % 32]; const ch = new Channel(n, c).open(); await sleep(350); if (ch.peers().some((p) => !p.sameTab)) { ch.leave(); continue; } const pr = app.prof, id = app.mapIds.includes(pr.map) ? pr.map : app.mapIds[0], lh = new LocalHost(c, maps, id, pr.mode), tr = lh.connect(); tr.kind = 'host'; return host(ch, lh.core, tr); } throw new Error('busy');
       } catch (e) { if (e && e.code) throw new Error(e.code === 'not_permitted' || e.code === 'not_granted' || e.code === 'revoked' ? 'guest' : 'net'); throw e; }
     },
   };

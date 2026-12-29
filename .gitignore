@@ -1,6 +1,7 @@
 node_modules/
 data/
 dist/
+dist-claude/
 *.blend1
 .dev
 __pycache__/

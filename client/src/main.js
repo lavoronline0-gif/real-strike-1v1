@@ -1,6 +1,6 @@
 // REAL STRIKE 1V1 — avvio, ciclo principale, stanze e connessione.
 import { Gfx, TIERS } from './gfx/gfx.js';
-import { Assets } from './assets.js';
+import { Assets, fileUrl } from './assets.js';
 import { Astc } from './gfx/astc.js';
 import { Sound } from './audio.js';
 import { Input } from './input.js';
@@ -25,7 +25,7 @@ class App {
     this.root = $('#app'); this.canvas = $('#c'); this.prof = new Profile(); this.coarse = isMobile(); this.session = null; this.res = null; this.online = null; this.mapIds = Object.keys(MAPS); this.W = 844; this.H = 390; this.u = 1; this.rot = false; this.q = new URLSearchParams(location.search);
     try { this.gfx = new Gfx(this.canvas); } catch (e) { this.fatal('Questo browser non supporta WebGL 2: aggiornalo o usa Chrome/Safari recente.'); throw e; }
     if ((this.coarse || this.q.has('astc')) && this.q.get('astc') !== '0') { const c = new Astc(this.gfx); if (c.ok) this.gfx.astc = c; } this.assets = new Assets(this.gfx); this.sound = new Sound(); this.game = null; this.hud = new Hud(this, $('#hud')); this.input = new Input(this, $('#hud')); this.show = new Showcase(this); this.game = new Game(this); this.menu = new Menu(this, $('#ui')); this.tier0(); this.applySettings();
-    addEventListener('resize', () => this.layout()); addEventListener('orientationchange', () => setTimeout(() => this.layout(), 250)); document.addEventListener('visibilitychange', () => { const h = document.hidden; this.sound.suspend(h); if (!h) { this.t0 = 0; this.wake(); } else this.input.reset(); }); this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.fatal('La scheda grafica è stata sospesa dal telefono. Ricarica la pagina per continuare.', true); });
+    addEventListener('resize', () => this.layout()); addEventListener('orientationchange', () => setTimeout(() => this.layout(), 250)); setInterval(() => this.prof.beat(), 2000); addEventListener('pagehide', () => this.prof.beat(true)); document.addEventListener('visibilitychange', () => { const h = document.hidden; this.sound.suspend(h); if (!h) { this.t0 = 0; this.wake(); } else this.input.reset(); }); this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.fatal('La scheda grafica è stata sospesa dal telefono. Ricarica la pagina per continuare.', true); });
     for (const e of ['touchend', 'pointerup', 'keydown']) addEventListener(e, () => this.gesture(), { passive: true }); addEventListener('contextmenu', (e) => e.preventDefault()); document.addEventListener('gesturestart', (e) => e.preventDefault()); document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
     this.layout(); this.frame = this.frame.bind(this);
   }
@@ -37,7 +37,14 @@ class App {
   }
   canFull() { const d = document.documentElement; return !!(d.requestFullscreen || d.webkitRequestFullscreen) && !matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches; }
   async fullscreen(force) { const d = document, r = d.documentElement; try { if (d.fullscreenElement && !force) { await d.exitFullscreen(); return; } if (!d.fullscreenElement) await (r.requestFullscreen ? r.requestFullscreen({ navigationUI: 'hide' }) : r.webkitRequestFullscreen()); } catch (e) { /* non consentito qui */ } try { await screen.orientation.lock('landscape'); } catch (e) { /* iPhone: basta ruotare il telefono */ } }
-  async wake() { try { if (this.game && this.game.on && navigator.wakeLock) this.wl = await navigator.wakeLock.request('screen'); } catch (e) { /* facoltativo */ } }
+  /** Schermo sempre acceso in stanza e in partita. Dove il blocco dello schermo non è concesso (pagina incorporata) si usa un minuscolo filmato nero con traccia audio muta. */
+  async wake() {
+    if (document.hidden || !((this.game && this.game.on) || (this.session && this.session.tr.kind !== 'local'))) return; if (this.wl && !this.wl.released) return;
+    try { if (!navigator.wakeLock) throw new Error('assente'); this.wl = await navigator.wakeLock.request('screen'); } catch (e) {
+      let v = this.film; if (!v) { v = this.film = document.createElement('video'); v.className = 'film'; v.setAttribute('playsinline', ''); v.muted = /iPhone|iPad|Macintosh/.test(navigator.userAgent); v.src = 'fx/sveglio.mp4'; v.addEventListener('timeupdate', () => { if (v.currentTime > 2.5) v.currentTime = 0.1; }); $('#app').append(v); } v.play().catch(() => { /* facoltativo */ });
+    }
+  }
+  sleepy() { try { if (this.wl) this.wl.release(); } catch (e) { /* già rilasciato */ } this.wl = null; if (this.film) this.film.pause(); }
   gesture() { this.sound.unlock(); }
   buzz(ms) { if (ms > 0 && this.prof.s.vib && navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) { /* facoltativo */ } } }
 
@@ -60,7 +67,7 @@ class App {
   }
   /** scarica in anticipo la mappa scelta, così la partita parte prima */
   async preload(id = this.prof.map) {
-    if (!MAPS[id] || (this.pre ||= new Set()).has(id) || (navigator.connection && navigator.connection.saveData)) return; this.pre.add(id); const get = (u) => fetch(u, { priority: 'low' }), d = `maps/${id}/`;
+    if (!MAPS[id] || (this.pre ||= new Set()).has(id) || (navigator.connection && navigator.connection.saveData)) return; this.pre.add(id); const get = (u) => fetch(fileUrl(u), { priority: 'low' }), d = `maps/${id}/`;
     try { const J = await (await get(d + 'map.json')).json(), l = new Set([`maps/${id}.col.json`, d + 'geo.bin', d + 'sky.webp', d + 'lm_c.webp', d + 'lm_s.webp']); for (let i = 0; i < J.env; i++) l.add(`${d}env${i}.bin`); if (J.splat) l.add(d + 'splat.webp'); for (const m of Object.values(J.mats)) { if (m.tex) { l.add(m.tex + '_c.webp'); l.add(m.tex + '_n.jpg'); } if (m.ground) { l.add(m.ground.t + '_c.webp'); l.add(m.ground.t + '_n.jpg'); } } for (const u of l) { if (this.game.level && this.game.level.id === id) return; await get(u).then((r) => r.arrayBuffer()); } } catch (e) { this.pre.delete(id); }
   }
 
@@ -71,14 +78,14 @@ class App {
   wsUrl() { const u = new URL('ws', location.href); u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:'; u.search = ''; u.hash = ''; return u.href; }
   async transport(create, code) { if (this.cl) return this.cl.transport(create, code); const t = new WsTransport(this.wsUrl()); await t.open(); return t; }
   async create() { this.menu.wait('Creo la stanza…', '', 'closeov'); await this.link({ create: true, map: this.mapIds.includes(this.prof.map) ? this.prof.map : this.mapIds[0], mode: this.prof.mode }); }
-  async join(code, again) { if (!code || code.length !== 5) return; this.menu.wait('Entro nella stanza…', `Codice ${code}`, 'closeov'); await this.link({ code, token: again || (this.prof.last && this.prof.last.code === code) ? this.prof.token : undefined }); }
+  async join(code, again) { if (!code || code.length !== 5) return; this.menu.wait('Entro nella stanza…', `Codice ${code}`, 'closeov'); await this.link({ code, token: this.prof.seatFor(code) }); }
   async link(o) {
     const n = (this.ln = (this.ln || 0) + 1); this.drop(); let tr; try { tr = await this.transport(!!o.create, o.code); } catch (e) { if (n !== this.ln) return; this.menu.msg('Connessione non riuscita', ERR[e.message] || ERR.net); return; } if (n !== this.ln || !this.menu.ov.firstChild) { tr.close(); return; }
     const S = (this.session = new Session(tr)); this.wire(S); S.hello({ ...o, ...this.prof.hello() }); S.wd = setTimeout(() => { if (this.session === S && !S.room) { this.drop(); this.menu.msg('Connessione non riuscita', ERR.timeout); } }, 12000);
   }
   async training(lv, map) { const id = this.mapIds.includes(map) ? map : this.mapIds[0]; const col = await this.assets.json(`maps/${id}.col.json`); this.drop(); const h = new LocalHost('SOLO', { [id]: col }, id, 'ten'), tr = h.connect(), S = (this.session = new Session(tr)); this.wire(S); S.bot = 1 + lv; S.hello(this.prof.hello()); }
-  drop() { const S = this.session; if (!S) return; clearTimeout(S.wd); S.dead = true; this.session = null; try { S.tr.onClose = () => {}; S.tr.close(); } catch (e) { /* già chiusa */ } }
-  leave() { const S = this.session; if (S) { try { S.send({ t: 'leave' }); } catch (e) { /* già chiusa */ } } this.prof.last = null; this.prof.save(); setTimeout(() => {}, 0); this.drop(); this.menu.over(''); this.toMenu('main'); }
+  drop() { const S = this.session; if (!S) return; this.sleepy(); clearTimeout(S.wd); S.dead = true; this.session = null; try { S.tr.onClose = () => {}; S.tr.close(); } catch (e) { /* già chiusa */ } }
+  leave() { const S = this.session; if (S) { try { S.send({ t: 'leave' }); } catch (e) { /* già chiusa */ } } this.prof.seat(); this.drop(); this.menu.over(''); this.toMenu('main'); }
   /** torna alla scena del menu */
   async toMenu(page) { const G = this.game; G.end(); G.menuOpen = false; document.exitPointerLock && document.pointerLockElement && document.exitPointerLock(); if (!this.show.on) { this.menu.loading(this.lastMap || 'industrial', 'Torno al menu…'); G.dispose(); this.assets.resetProgress(); await sleep(30); try { await this.show.init(); } catch (e) { console.error(e); } this.show.view = 'main'; this.show.apply(); this.menu.loaded(); } this.menu.stack = []; this.menu.open(page, false); this.sound.loop('music', true, 1); this.syncOp(); }
   wins() { const S = this.session, r = S && S.room; if (!r) return [0, 0]; const me = r.players.find((p) => p.id === S.id), op = r.players.find((p) => p.id !== S.id); if (!me || !op || op.bot) return [me ? me.wins : 0, op ? op.wins : 0]; const h = r.h2h, l = this.prof.vs(op.pid, op.name); if (h && h[me.pid] != null) return [h[me.pid] | 0, h[op.pid] | 0]; return [l.w, l.l]; }
@@ -86,8 +93,8 @@ class App {
   syncOp() { const S = this.session, r = S && S.room, op = r && r.players.find((p) => p.id !== S.id && !p.bot); this.show.showOp = !!op; if (op) { const k = JSON.stringify([op.skin, op.loadout.primary]); if (k !== this.opK) { this.opK = k; this.show.op(op.skin, op.loadout.primary); } } }
   wire(S) {
     const live = () => this.session === S, on = S.on;
-    on.welcome = (m) => { if (!live()) return; clearTimeout(S.wd); this.menu.over(''); if (S.tr.kind === 'local') { S.send({ t: 'start', bot: S.bot - 1 }); return; } this.prof.token = m.token; this.prof.last = { code: m.room.code, t: Date.now() }; this.prof.save(); this.sentH = null; this.preload(m.room.set.map); if (!S.rec) { this.menu.stack = []; this.menu.open('room', false); this.syncOp(); } S.rec = 0; if (this.game.on) this.menu.over(''); this.h2h(); };
-    on.room = (r) => { if (!live()) return; if (S.tr.kind !== 'local') { this.h2h(); this.prof.last = { code: r.code, t: Date.now() }; if (r.phase === 'lobby') this.preload(r.set.map); } if (this.menu.page === 'room') { const n = r.players.length; if (n > (this.pn || 0) && n === 2) this.sound.ui('uiok', 0.8); this.pn = n; this.syncOp(); this.menu.render(); } else if (this.menu.page === 'result') this.menu.render(); };
+    on.welcome = (m) => { if (!live()) return; clearTimeout(S.wd); this.menu.over(''); if (S.tr.kind === 'local') { S.send({ t: 'start', bot: S.bot - 1 }); return; } this.prof.seat(m.room.code, m.token); this.wake(); this.sentH = null; this.preload(m.room.set.map); if (!S.rec) { this.menu.stack = []; this.menu.open('room', false); this.syncOp(); } S.rec = 0; if (this.game.on) this.menu.over(''); this.h2h(); };
+    on.room = (r) => { if (!live()) return; if (S.tr.kind !== 'local') { this.h2h(); this.prof.seat(r.code); if (r.phase === 'lobby') this.preload(r.set.map); } if (this.menu.page === 'room') { const n = r.players.length; if (n > (this.pn || 0) && n === 2) this.sound.ui('uiok', 0.8); this.pn = n; this.syncOp(); this.menu.render(); } else if (this.menu.page === 'result') this.menu.render(); };
     on.load = (m) => { if (live()) this.loadMatch(S, m); };
     on.begin = () => { if (!live()) return; this.menu.loaded(); this.menu.close(); this.menu.over(''); this.res = null; this.remap = null; this.game.begin(false); this.wake(); };
     on.ev = (e) => { if (live() && this.game.ready) this.game.event(e); }; on.snap = (s) => { if (live() && this.game.ready) this.game.snap(s); };
@@ -96,16 +103,16 @@ class App {
     on.left = (m) => { if (!live() || m.id === S.id) return; if (this.menu.page === 'result' && this.res) { this.res.gone = true; this.menu.render(); } else if (this.menu.page === 'room') { this.pn = 1; this.syncOp(); this.menu.render(); } else if (this.game.on) this.hud.toast('L’altro giocatore ha lasciato la partita', 'warn', 4000); };
     on.lobby = (m) => { if (!live()) return; this.toMenu('room'); if (m.why === 'load') this.menu.msg('Caricamento interrotto', 'Uno dei due telefoni non è riuscito a caricare la mappa in tempo. Riprovate.'); };
     on.emote = (m) => { if (!live() || !this.game.on) return; const p = S.room.players.find((q) => q.id === m.id); this.hud.emote(m.i, m.id === S.id, p ? p.name : ''); if (m.id !== S.id) this.sound.ui('beep', 0.4); };
-    on.err = (m) => { if (!live()) return; clearTimeout(S.wd); if (S.rec) { this.lost(S, m.e); return; } this.drop(); if (this.prof.last) { this.prof.last = null; this.prof.save(); } this.menu.msg('Non riesco a entrare', ERR[m.e] || ERR.net); if (this.menu.page !== 'join') this.menu.render(); };
+    on.err = (m) => { if (!live()) return; clearTimeout(S.wd); if (S.rec) { this.lost(S, m.e); return; } this.drop(); this.prof.seat(); this.menu.msg('Non riesco a entrare', ERR[m.e] || ERR.net); if (this.menu.page !== 'join') this.menu.render(); };
     on.close = (c) => { if (live()) this.reconnect(S, c); };
   }
   h2h() { const S = this.session, r = S && S.room; if (!r || r.players.length < 2) { this.sentH = null; return; } const op = r.players.find((p) => p.id !== S.id); if (!op || op.bot || this.sentH === op.pid) return; this.sentH = op.pid; const h = this.prof.vs(op.pid, op.name); this.prof.save(); if (h.w + h.l > 0) S.send({ t: 'h2h', w: h.w, l: h.l }); }
   emote(i) { if (this.session) this.session.send({ t: 'emote', i }); }
   async reconnect(S, code) {
-    if (S.rec || S.dead) return; if (!S.room || code === 4001 || code === 4002) { this.drop(); if (code === 4002) { this.prof.last = null; this.prof.save(); } this.menu.over(''); this.toMenu('main').then(() => { if (code === 4001) this.menu.msg('Sessione aperta altrove', 'Questa partita è stata ripresa da un’altra pagina.'); if (code === 4002) this.menu.msg('Stanza chiusa', 'Il giocatore che ospitava la partita è uscito.'); }); return; } S.rec = 1; const t0 = performance.now(); this.menu.wait('Connessione persa', 'Provo a rientrare nella partita…', 'cancelrec');
+    if (S.rec || S.dead) return; if (!S.room || code === 4001 || code === 4002) { this.drop(); if (code === 4002) this.prof.seat(); this.menu.over(''); this.toMenu('main').then(() => { if (code === 4001) this.menu.msg('Sessione aperta altrove', 'Questa partita è stata ripresa da un’altra pagina.'); if (code === 4002) this.menu.msg('Stanza chiusa', 'Il giocatore che ospitava la partita è uscito.'); }); return; } S.rec = 1; const t0 = performance.now(); this.menu.wait('Connessione persa', 'Provo a rientrare nella partita…', 'cancelrec');
     while (this.session === S && performance.now() - t0 < 42000) { try { const tr = await this.transport(false, S.room.code); if (this.session !== S) { tr.close(); return; } S.bind(tr); S.hello({ code: S.room.code, token: S.token, ...this.prof.hello() }); await sleep(3500); if (!S.rec) return; tr.onClose = () => {}; tr.close(); } catch (e) { /* si riprova */ } await sleep(1200); } if (this.session === S) this.lost(S);
   }
-  lost(S, e) { this.drop(); this.prof.last = null; this.prof.save(); this.menu.over(''); this.toMenu('main').then(() => this.menu.msg('Partita terminata', e === 'noroom' ? 'La stanza non esiste più.' : 'Non sono riuscito a ristabilire la connessione in tempo.')); }
+  lost(S, e) { this.drop(); this.prof.seat(); this.menu.over(''); this.toMenu('main').then(() => this.menu.msg('Partita terminata', e === 'noroom' ? 'La stanza non esiste più.' : 'Non sono riuscito a ristabilire la connessione in tempo.')); }
 
   // ---------- partita ----------
   async loadMatch(S, m) {
