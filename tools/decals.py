@@ -70,4 +70,36 @@ def industrial():
     d.graffiti('graf1', 'ZERO', 'SedgwickAveDisplay-Regular.ttf', 260, (620, 300), (.95, .25, .45), (.35, .10, .70)); d.graffiti('graf2', '1 VS 1', 'PermanentMarker-Regular.ttf', 200, (560, 240), (.15, .75, .85), (.05, .25, .65)); d.graffiti('graf3', 'io & te', 'Pacifico-Regular.ttf', 120, (360, 190), (.95, .85, .85), (.95, .35, .35))
     for i in range(3): d.leak(f'leak{i}', 260, 420)
     d.leak('rustleak', 200, 420, (.28, .11, .035), .85); d.stain('oil1', 330, (.012, .012, .014), .82); d.stain('oil2', 260, (.02, .018, .016), .7); d.stain('dirt1', 300, (.16, .13, .09), .55, .7); d.crack('crack1', 330); d.tyre('tyre', 230, 420); d.grate('drain', 330, 60, 22); d.save()
+def raven(k, fg, bg=None, ring=None):
+    """testa di corvo in uno scudo, disegnata a tratti pieni (RGBA, lato k)"""
+    im = Image.new('RGBA', (k, k), (0, 0, 0, 0)); d = ImageDraw.Draw(im); P = lambda *a: [(x * k, y * k) for x, y in a]
+    if bg: sh = P((.08, .06), (.5, .0), (.92, .06), (.92, .52), (.80, .78), (.5, 1.0), (.20, .78), (.08, .52)); d.polygon(sh, fill=ring or fg); q = .035; d.polygon([(k * (.5 + (x / k - .5) * (1 - 2 * q)), k * (.48 + (y / k - .48) * (1 - 2 * q))) for x, y in sh], fill=bg)
+    d.polygon(P((.80, .42), (.60, .30), (.50, .24), (.38, .22), (.27, .27), (.20, .38), (.19, .50), (.24, .62), (.20, .80), (.30, .74), (.33, .84), (.41, .76), (.47, .86), (.53, .74), (.60, .66), (.58, .56), (.66, .52), (.84, .50), (.74, .46)), fill=fg); d.polygon(P((.44, .36), (.53, .39), (.45, .42)), fill=bg or (0, 0, 0, 255)); d.line(P((.60, .455), (.80, .455)), fill=bg or (0, 0, 0, 255), width=max(2, k // 90)); return im
+def mural(d, name, wh, draw, wear=.30):
+    w, h = wh; im = Image.new('RGBA', (w * 2, h * 2), (0, 0, 0, 0)); draw(im, ImageDraw.Draw(im), w * 2, h * 2); a = np.asarray(im.resize((w, h), Image.LANCZOS), np.float32) / 255; a = a.copy(); a[..., :3] *= (1 - .14 * np.clip(d.noise(w, h, 10), 0, 1.5))[..., None]; a[..., 3] = d.wear(a[..., 3], wear, 2.5); d.put(name, a)
+def ctext(dr, x, y, txt, font, size, fill, maxw=None):
+    f = ImageFont.truetype(FT + font, int(size)); b = dr.textbbox((0, 0), txt, font=f)
+    if maxw and b[2] - b[0] > maxw: f = ImageFont.truetype(FT + font, int(size * maxw / (b[2] - b[0]))); b = dr.textbbox((0, 0), txt, font=f)
+    dr.text((x - (b[2] + b[0]) / 2, y - (b[3] + b[1]) / 2), txt, font=f, fill=fill)
+def common(d):
+    for i in range(3): d.leak(f'leak{i}', 260, 420)
+    d.leak('rustleak', 200, 420, (.28, .11, .035), .85); d.stain('oil1', 330, (.012, .012, .014), .82); d.stain('oil2', 260, (.02, .018, .016), .7); d.stain('dirt1', 300, (.16, .13, .09), .55, .7); d.crack('crack1', 330); d.tyre('tyre', 230, 420)
+def base():
+    d = Dec('base'); a, b, c = 'Anton-Regular.ttf', 'BarlowCondensed-Bold.ttf', 'StardosStencil-Bold.ttf'; Ta, Ol, Dk, Rd = (214, 196, 156, 255), (58, 64, 42, 255), (22, 22, 20, 255), (150, 34, 26, 255)
+    for i, t in enumerate(['RVNU 120447 3', 'EIU 7731-A', 'RVNU 118052 8', 'MSS 0944-C']): d.text(f'code{i}', [t, '22G1'], b, (.12, .11, .09), [58, 48], (330, 116), .25, 1.0)
+    d.text('dati', ['MAX GROSS  24.000 KG', 'TARE  2.180 KG', 'NET  21.820 KG', 'CU.CAP.  33,1 M3'], b, (.12, .11, .09), 30, (270, 140), .2, 1.05, 'left')
+    def m1(im, r, w, h): e = raven(int(h * .66), (24, 26, 30, 255), (222, 210, 178, 255), (120, 30, 24, 255)); im.alpha_composite(e, (int(w / 2 - e.width / 2), int(h * .03))); r.rectangle((w * .04, h * .74, w * .96, h * .90), fill=(188, 150, 60, 255)); ctext(r, w / 2, h * .82, 'FORT RAVEN', a, h * .13, Dk, w * .84); ctext(r, w / 2, h * .955, '12\u00b0 GRUPPO ESPLORANTI', b, h * .075, (235, 230, 214, 255), w * .9)
+    mural(d, 'mural1', (400, 520), m1)
+    def m2(im, r, w, h):
+        r.rectangle((0, 0, w, h), fill=(38, 62, 78, 255)); r.rectangle((0, h * .70, w, h), fill=(166, 60, 34, 255)); r.ellipse((w * .22, h * .16, w * .78, h * .16 + w * .56), fill=(226, 158, 58, 255)); r.polygon([(0, h * .72), (w * .22, h * .46), (w * .40, h * .66), (w * .60, h * .40), (w, h * .72)], fill=(24, 30, 36, 255)); r.rectangle((0, h * .70, w, h * .74), fill=(24, 30, 36, 255)); ctext(r, w / 2, h * .83, "ULTIMO", a, h * .12, (238, 226, 196, 255), w * .86); ctext(r, w / 2, h * .94, "AVAMPOSTO", a, h * .10, (238, 226, 196, 255), w * .88)
+    mural(d, 'mural2', (380, 480), m2, .34)
+    def m3(im, r, w, h):
+        cx, cy, R = w / 2, h * .40, w * .40; pt = [(cx + math.cos(-math.pi / 2 + i * math.pi / 5) * (R if i % 2 == 0 else R * .42), cy + math.sin(-math.pi / 2 + i * math.pi / 5) * (R if i % 2 == 0 else R * .42)) for i in range(10)]; r.polygon(pt, fill=(222, 214, 190, 255)); r.ellipse((cx - R * .30, cy - R * .30, cx + R * .30, cy + R * .30), fill=(150, 34, 26, 255)); ctext(r, cx, h * .82, 'COMPAGNIA', b, h * .11, (222, 214, 190, 255), w * .9); ctext(r, cx, h * .93, 'BRAVO', c, h * .14, (150, 34, 26, 255), w * .9)
+    mural(d, 'mural3', (360, 460), m3, .36)
+    def fl(im, r, w, h): r.rectangle((0, 0, w, h), fill=(206, 186, 142, 255)); r.rectangle((0, 0, w * .18, h), fill=(140, 34, 26, 255)); r.rectangle((w * .18, 0, w * .21, h), fill=(30, 32, 34, 255)); e = raven(int(h * .92), (26, 28, 32, 255), (206, 186, 142, 255), (206, 186, 142, 255)); im.alpha_composite(e, (int(w * .56 - e.width / 2), int(h * .04)))
+    mural(d, 'flag', (420, 280), fl, 0.02); sg = lambda n, L, z, wh, bg=(.075, .085, .055): d.text(n, L, b, (.84, .80, .66), z, wh, .06, bg=bg)
+    sg('toc', ['COMANDO', 'SALA OPERATIVA'], [92, 46], (460, 170)); sg('medico', ['INFERMERIA'], 84, (420, 110), (.05, .20, .12)); sg('arm', ['ARMERIA'], 84, (340, 110), (.28, .05, .04)); sg('alloggi', ['ALLOGGI A'], 84, (380, 110)); sg('hang', ['OFFICINA MEZZI'], 80, (480, 110)); sg('fort', ['FORT RAVEN', 'AVAMPOSTO AVANZATO 12  \u2014  QUOTA 940 m'], [118, 42], (700, 210)); sg('vel', ['LIMITE 15 km/h', 'ARMI SCARICHE ALL\u2019INGRESSO'], [70, 40], (420, 150), (.42, .33, .05))
+    for i in range(1, 9): d.text(f'num{i}', [f'T{i}'], c, (.10, .10, .09), 150, (170, 160), .4)
+    d.text('h1', ['H'], b, W, 440, (330, 400), .45); d.text('st_ammo', ['MUNIZIONI', '7,62 mm'], c, (.10, .09, .07), [60, 44], (330, 120), .3); d.text('st_raven', ['RAVEN'], c, (.10, .09, .07), 120, (420, 130), .45); d.text('kilroy', ['io + te'], 'PermanentMarker-Regular.ttf', (.10, .09, .08), 90, (300, 120), .3)
+    d.stripes('hazard', 1000, 60, Ye, Bk, 16); d.strip('white', 1000, 30, W, .5); d.strip('yellow', 1000, 30, Ye, .45); d.arrow('arrow', 150, 380, W); d.text('stop', ['STOP'], b, W, 250, (420, 230), .5); d.sign('s_volt', 'warn', ['PERICOLO', 'ALTA TENSIONE']); d.sign('s_no', 'stop', ['ZONA', 'MILITARE']); d.sign('s_fumo', 'no', ['VIETATO', 'FUMARE']); common(d); d.save()
 if __name__ == '__main__': os.makedirs('/opt/build/maps', exist_ok=True); [globals()[a]() for a in sys.argv[1:]]

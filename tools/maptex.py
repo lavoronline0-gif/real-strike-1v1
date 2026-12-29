@@ -1,5 +1,5 @@
 # Texture ripetibili delle mappe: t_<nome>_{c.webp,n.jpg}. L'alfa dell'albedo (se presente) dice dove agisce la tinta del vertice (vernice) e dove no (ruggine).
-import sys, os, glob, numpy as np
+import sys, os, glob, math, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import texpack as TP
 from texpack import f, rd, save, pack
@@ -42,9 +42,24 @@ def macro():  # rumore largo per rompere la ripetizione
     rng = np.random.default_rng(9); o = np.zeros((512, 512), np.float32)
     for s, w in ((48, 1), (20, .7), (8, .45), (3, .25)): a = G(rng.standard_normal((512, 512)), s, mode='wrap'); o += a / a.std() * w
     o = np.clip(.5 + o / o.std() * .17, 0, 1); Image.fromarray((o * 255).astype(np.uint8)).convert('RGB').save(TP.OUT + 'macro.jpg', quality=85)
+def hesco():  # gabbione militare: geotessuto con rete elettrosaldata 76 mm (12 maglie per ripetizione, 0.912 m); alfa 0 sui fili = niente tinta
+    from scipy.ndimage import gaussian_filter as G
+    n = 1024; c, nr, ao, r, m = base('hessian_380', n); c = flat(c, .8, 90); l = lumi(c); rng = np.random.default_rng(12); nz = lambda s: (lambda a: (a - a.mean()) / a.std())(G(rng.standard_normal((n, n)), s, mode='wrap')); k = 12; yy, xx = (np.mgrid[0:n, 0:n] + .5) / n * k; wob = .035 * nz(40); X = (xx + wob) % 1 - .5; Y = (yy + .035 * nz(44)) % 1 - .5; a, b = np.abs(X), np.abs(Y); a, b = .5 - a, .5 - b
+    w = .040; d = np.minimum(a, b); wire = np.clip((w - d) / .014 + .5, 0, 1); sh = np.clip((.17 - d) / .13, 0, 1) * (1 - wire); fab = l / l.mean() * (1 + .10 * nz(26) + .05 * nz(6)); base_c = np.clip(.60 * fab, 0, 1)[..., None] * np.array([1, .985, .95]); base_c = base_c * (1 - .42 * sh[..., None]); rs = np.clip(nz(14) * .5 + .15, 0, 1)[..., None]; wc = np.array([.42, .42, .41]) * (1 - rs) + np.array([.30, .17, .10]) * rs; wc = wc * (.55 + .6 * np.clip(1 - d / w, 0, 1) ** .5)[..., None]
+    alb = np.clip(base_c * (1 - wire[..., None]) + wc * wire[..., None], 0, 1); Image.fromarray((np.dstack([alb, 1 - .92 * wire]) * 255 + .5).astype(np.uint8), 'RGBA').save(TP.OUT + 't_hesco_c.webp', quality=86, method=6, exact=True, alpha_quality=85)
+    H = .55 * np.cos(np.pi * X) ** .7 * np.cos(np.pi * Y) ** .7 * (1 + .25 * nz(18)) + .10 * nz(5); H = np.where(wire > .5, H.max() * .95, H); H = G(H, 1.2, mode='wrap'); gx = (np.roll(H, -1, 1) - np.roll(H, 1, 1)) * 5.5; gy = (np.roll(H, -1, 0) - np.roll(H, 1, 0)) * 5.5; v = (nr[..., :2] * 2 - 1) * .9 * (1 - wire[..., None]); nx = np.clip(v[..., 0] - gx, -.85, .85); ny = np.clip(v[..., 1] + gy, -.85, .85)
+    Image.fromarray((np.dstack([nx * .5 + .5, ny * .5 + .5, pack(np.where(wire > .5, .5, .93), np.where(wire > .5, 1., 0.))]) * 255 + .5).astype(np.uint8)).save(TP.OUT + 't_hesco_n.jpg', quality=88, subsampling=0, optimize=True)
+def net():  # rete mimetica con fogliame di stoffa: alfa ritagliata
+    from scipy.ndimage import gaussian_filter as G
+    n = 1024; rng = np.random.default_rng(21); nz = lambda s, q=None: (lambda a: (a - a.mean()) / a.std())(G(rng.standard_normal((n, n)), (q or s, s), mode='wrap')); im = np.zeros((n, n)); hgt = np.zeros((n, n)); col = np.zeros((n, n, 3)); pal = np.array([[.33, .30, .19], [.45, .37, .24], [.24, .20, .13], [.52, .45, .32]]); area = nz(90); yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
+    for i in range(520):
+        cx, cy, a = rng.uniform(0, n), rng.uniform(0, n), rng.uniform(0, 6.28); L, W = rng.uniform(44, 96), rng.uniform(15, 30); dx = (xx - cx + n / 2) % n - n / 2; dy = (yy - cy + n / 2) % n - n / 2; q = np.abs(dx) < 110; q &= np.abs(dy) < 110; j = np.nonzero(q); X = dx[j] * math.cos(a) + dy[j] * math.sin(a); Y = -dx[j] * math.sin(a) + dy[j] * math.cos(a); Y = Y + 9 * np.sin(X / 19 + i); edge = W * (1 - (np.abs(X) / L) ** 2.4) * (.8 + .3 * np.sin(X / 6.5 + i * 2)); k = np.abs(Y) < edge; J = (j[0][k], j[1][k]); ar = area[int(cy) % n, int(cx) % n]; p = pal[int(np.clip(ar * .9 + 1.5 + rng.normal(0, .6), 0, 3))]; z = 1 - (np.abs(Y[k]) / np.maximum(edge[k], 1)) ** 2; im[J] = 1; hgt[J] = i * .004 + z * .5; col[J] = p * (rng.uniform(.8, 1.15) * (.72 + .36 * z))[:, None]
+    g = np.minimum(np.abs((xx + yy) / 64 % 1 - .5), np.abs((xx - yy) / 64 % 1 - .5)); cord = g < .045; cc = cord & (im < .5); im[cc] = 1; col[cc] = [.20, .18, .12]; H = G(hgt, 1.5, mode='wrap'); gx = (np.roll(H, -1, 1) - np.roll(H, 1, 1)) * 3; gy = (np.roll(H, -1, 0) - np.roll(H, 1, 0)) * 3; from scipy.ndimage import distance_transform_edt as edt; ix = edt(im < .5, return_distances=False, return_indices=True); col = col[ix[0], ix[1]]; al = np.clip(G(im, .9, mode='wrap') * 1.2 - .1, 0, 1); print('rete mimetica: copertura', al.mean())
+    Image.fromarray((np.clip(np.dstack([col ** (1 / 1.15), al]), 0, 1) * 255 + .5).astype(np.uint8), 'RGBA').save(TP.OUT + 't_net_c.webp', quality=84, method=6, exact=True); Image.fromarray((np.dstack([np.clip(-gx, -.9, .9) * .5 + .5, np.clip(gy, -.9, .9) * .5 + .5, pack(np.full((n, n), .95), np.zeros((n, n)))]) * 255 + .5).astype(np.uint8)).save(TP.OUT + 't_net_n.jpg', quality=86, subsampling=0, optimize=True)
 if __name__ == '__main__':
     from multiprocessing import Pool
     a = sys.argv[1:] or [k for k, v in T.items() if src(v[0])['c']]; miss = [k for k in T if not src(T[k][0])['c']]; print('mancanti', miss)
     with Pool(3) as p: print(p.map(build, [x for x in a if x in T]))
-    if not sys.argv[1:] or 'extra' in a: paint(); fence(); macro()
+    if not sys.argv[1:] or 'extra' in a: paint(); fence(); macro(); hesco(); net()
+    'hesco' in a and hesco(); 'net' in a and net()
     print(sum(os.path.getsize(TP.OUT + x) for x in os.listdir(TP.OUT) if x.startswith('t_')) // 1024, 'KB')
