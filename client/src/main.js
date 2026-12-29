@@ -1,6 +1,7 @@
 // REAL STRIKE 1V1 — avvio, ciclo principale, stanze e connessione.
 import { Gfx, TIERS } from './gfx/gfx.js';
 import { Assets } from './assets.js';
+import { Astc } from './gfx/astc.js';
 import { Sound } from './audio.js';
 import { Input } from './input.js';
 import { Profile } from './profile.js';
@@ -23,7 +24,7 @@ class App {
   constructor() {
     this.root = $('#app'); this.canvas = $('#c'); this.prof = new Profile(); this.coarse = isMobile(); this.session = null; this.res = null; this.online = null; this.mapIds = Object.keys(MAPS); this.W = 844; this.H = 390; this.u = 1; this.rot = false; this.q = new URLSearchParams(location.search);
     try { this.gfx = new Gfx(this.canvas); } catch (e) { this.fatal('Questo browser non supporta WebGL 2: aggiornalo o usa Chrome/Safari recente.'); throw e; }
-    this.assets = new Assets(this.gfx); this.sound = new Sound(); this.game = null; this.hud = new Hud(this, $('#hud')); this.input = new Input(this, $('#hud')); this.show = new Showcase(this); this.game = new Game(this); this.menu = new Menu(this, $('#ui')); this.tier0(); this.applySettings();
+    if ((this.coarse || this.q.has('astc')) && this.q.get('astc') !== '0') { const c = new Astc(this.gfx); if (c.ok) this.gfx.astc = c; } this.assets = new Assets(this.gfx); this.sound = new Sound(); this.game = null; this.hud = new Hud(this, $('#hud')); this.input = new Input(this, $('#hud')); this.show = new Showcase(this); this.game = new Game(this); this.menu = new Menu(this, $('#ui')); this.tier0(); this.applySettings();
     addEventListener('resize', () => this.layout()); addEventListener('orientationchange', () => setTimeout(() => this.layout(), 250)); document.addEventListener('visibilitychange', () => { const h = document.hidden; this.sound.suspend(h); if (!h) { this.t0 = 0; this.wake(); } else this.input.reset(); }); this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.fatal('La scheda grafica è stata sospesa dal telefono. Ricarica la pagina per continuare.', true); });
     for (const e of ['touchend', 'pointerup', 'keydown']) addEventListener(e, () => this.gesture(), { passive: true }); addEventListener('contextmenu', (e) => e.preventDefault()); document.addEventListener('gesturestart', (e) => e.preventDefault()); document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
     this.layout(); this.frame = this.frame.bind(this);

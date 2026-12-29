@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import * as S from './shaders.js';
 
 export const TIERS = {
-  low:    { name: 'Bassa',  px: 0.55e6, samples: 0, bloom: false, soft: false, shadow: 512,  stat: 1024, half: true,  aniso: 1, sharp: false, parts: 0.5 },
+  low:    { low: 1, name: 'Bassa',  px: 0.55e6, samples: 0, bloom: false, soft: false, shadow: 512,  stat: 1024, half: true,  aniso: 1, sharp: false, parts: 0.5 },
   medium: { name: 'Media',  px: 0.90e6, samples: 2, bloom: true,  soft: false, shadow: 768,  stat: 2048, half: true,  aniso: 2, sharp: true,  parts: 0.75 },
   high:   { name: 'Alta',   px: 1.45e6, samples: 4, bloom: true,  soft: true,  shadow: 1024, stat: 2048, half: false, aniso: 4, sharp: true,  parts: 1 },
   ultra:  { name: 'Ultra',  px: 2.60e6, samples: 4, bloom: true,  soft: true,  shadow: 1536, stat: 4096, half: false, aniso: 8, sharp: true,  parts: 1.3 },

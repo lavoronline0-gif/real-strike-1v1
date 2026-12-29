@@ -1,10 +1,11 @@
 // Banco di prova per sviluppo: pose, armi, soldati, mappe. Non incluso nel gioco pubblicato.
 import * as THREE from 'three';
 import { Gfx, TIERS } from './gfx/gfx.js';
+import { Astc } from './gfx/astc.js';
 import { Assets } from './assets.js';
 import { Viewmodel } from './gfx/viewmodel.js';
 import { W } from '../../shared/weapons.js';
-const cv = document.getElementById('c'); const g = new Gfx(cv); g.drs = false; const a = new Assets(g); const D = (window.dev = { g, a, THREE, W, ready: false });
+const cv = document.getElementById('c'); const g = new Gfx(cv); g.drs = false; if (/astc/.test(location.search)) { const c = new Astc(g); if (c.ok) g.astc = c; } const a = new Assets(g); const D = (window.dev = { g, a, THREE, W, ready: false });
 D.studio = async () => { const e = await a.cube('env/studio.bin'); g.U.uEnv.value = e; g.U.uEnvP.value.set(1.0, 5, 2.4, 1); g.U.uSunDir.value.set(-0.45, 0.75, 0.55).normalize(); g.U.uSunCol.value.set(2.2, 2.1, 1.95); g.U.uDynOn.value.set(0, 0); };
 D.amb = (p, k = 1) => { const c = [[0.42, 0.40, 0.37], [0.34, 0.36, 0.40], [0.75, 0.78, 0.82], [0.22, 0.20, 0.18], [0.44, 0.42, 0.40], [0.36, 0.38, 0.42]]; p.uAC.value.forEach((v, i) => v.fromArray(c[i]).multiplyScalar(k)); };
 D.bg = (r, gg, b) => { g.r.setClearColor(new THREE.Color(r, gg, b), 1); };
