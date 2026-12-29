@@ -25,6 +25,8 @@ const server = http.createServer((req, res) => {
   const ext = extname(f), tag = `"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`, h = { 'content-type': MIME[ext] || 'application/octet-stream', etag: tag, 'cache-control': ext === '.html' ? 'no-cache' : 'public, max-age=3600, stale-while-revalidate=604800', 'x-content-type-options': 'nosniff' };
   if (req.headers['if-none-match'] === tag) { res.writeHead(304, h).end(); return; }
   if (/\.(html|js|css|json|glb|bin|svg|wasm|wav)$/.test(ext) && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
+    let z = null; try { z = statSync(f + '.gz'); if (!z.isFile() || z.mtimeMs + 2000 < st.mtimeMs) z = null; } catch { z = null; }
+    if (z) { h['content-encoding'] = 'gzip'; h.vary = 'accept-encoding'; h['content-length'] = z.size; res.writeHead(200, h); req.method === 'HEAD' ? res.end() : createReadStream(f + '.gz').pipe(res); return; } // versione già compressa da build.mjs
     const k = f + tag; let b = gz.get(k); if (!b) { b = zlib.gzipSync(readFileSync(f), { level: 6 }); gz.set(k, b); } h['content-encoding'] = 'gzip'; h.vary = 'accept-encoding'; h['content-length'] = b.length; res.writeHead(200, h); req.method === 'HEAD' ? res.end() : res.end(b); return;
   }
   h['content-length'] = st.size; h['accept-ranges'] = 'bytes'; const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');

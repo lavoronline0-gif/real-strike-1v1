@@ -1,6 +1,10 @@
 // Caricamento asset: geometrie GLB, texture (con versione ridotta per qualità basse), cubemap di riflessione, dati. Cache + progresso.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { gunzipSync } from 'three/examples/jsm/libs/fflate.module.js';
+
+/** dati compressi con gzip: decompressione del browser, o in JavaScript sui telefoni meno recenti */
+async function gunzip(b) { const h = new Uint8Array(b, 0, 2); if (h[0] !== 0x1f || h[1] !== 0x8b) return b; if (typeof DecompressionStream === 'function') { try { return await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); } catch (e) { /* si prova in JavaScript */ } } const u = gunzipSync(new Uint8Array(b)); return u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength); }
 
 const ua = navigator.userAgent, SAFARI = /^((?!chrome|android|crios).)*safari/i.test(ua) || /iPhone|iPad/.test(ua);
 export class Assets {
@@ -11,7 +15,7 @@ export class Assets {
   async slot(f) { while (this.live >= 8) await new Promise((r) => this.q.push(r)); this.live++; try { return await f(); } finally { this.live--; const n = this.q.shift(); if (n) n(); } }
   async raw(url, kind) { return this.slot(async () => { let err; for (let i = 0; i < 3; i++) { try { const r = await fetch(this.base + url); if (!r.ok) throw new Error(url + ' ' + r.status); return await r[kind](); } catch (e) { err = e; await new Promise((r) => setTimeout(r, 400 * (i + 1))); } } throw err; }); }
   json(url) { return this.once(url, () => this.raw(url, 'json')); }
-  bin(url) { return this.once(url, () => this.raw(url, 'arrayBuffer')); }
+  bin(url, gz) { return this.once(url, async () => { const b = await this.raw(url, 'arrayBuffer'); return gz ? gunzip(b) : b; }); }
   glb(url) { return this.once(url, async () => { const b = await this.raw(url, 'arrayBuffer'); return new Promise((ok, ko) => this.gltf.parse(b, '', ok, ko)); }); }
   async image(url, max) {
     const blob = await this.raw(url, 'blob'); let im;

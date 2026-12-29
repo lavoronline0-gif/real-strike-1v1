@@ -123,6 +123,8 @@ def pages(s, out, size=2048):
             im = Image.fromarray((np.clip(C, 0, 1) * 255 + .5).astype(np.uint8), 'RGBA'); (im.convert('RGB') if kind == 'O' else im).save(f'{out}{nm}_c.webp', quality=82, method=5, exact=True); Image.fromarray((np.clip(Nn, 0, 1) * 255 + .5).astype(np.uint8)).save(f'{out}{nm}_n.jpg', quality=84, subsampling=0, optimize=True); s.pm[nm] = kind; log('atlante', nm, len(items), f'{size}x{H}')
     for j, m in enumerate(sorted(m for m, ok in use.items() if not ok)): n = min(1024, s.tiles[m][1]); c, nr = load(s.tiles[m][0], n); nm = f's{j}'; Image.fromarray((np.clip(c, 0, 1) * 255).astype(np.uint8), 'RGBA').convert('RGB' if m[1] == 'O' else 'RGBA').save(f'{out}{nm}_c.webp', quality=82, method=5, exact=True); Image.fromarray((np.clip(nr, 0, 1) * 255).astype(np.uint8)).save(f'{out}{nm}_n.jpg', quality=84, subsampling=0); s.where[m] = (nm, 0, 0, 1, 1); s.pm[nm] = m[1]
 def export(s, cell=26):
+    export_(s, cell); import subprocess; subprocess.run(['node', f'{ROOT}tools/packgeo.mjs', s.id], env={**os.environ, 'RAW': '/opt/build/raw'}, check=False)
+def export_(s, cell=26):
     out = f'{ROOT}client/static/maps/{s.id}/'; os.makedirs(out, exist_ok=True); [os.remove(f) for f in glob.glob(out + '[past][0-9]*_[cn].*')]; pages(s, out); sg = lambda a: np.sqrt(np.clip(a / s.scale, 0, 1)); fin = {}
     for (m, k), gs in s.groups.items():
         for g in gs:

@@ -211,8 +211,12 @@ void main(){
   #ifdef ROOMS
     vec2 rw=vUv*4.,r1=dFdx(rw),r2=dFdy(rw);
     if(tc.a<.5){vec2 id=floor(rw);float sd=floor(vTint.g*255.+.5)*1.7+floor(vTint.r*255.+.5)*.9+uRoom.z,h3=h21(id+sd),h4=h21(id*1.7+sd+9.3);
-      if(h3<uRoom.x){vec3 tg=normalize(cross(vec3(0.,1.,0.),Ng));vec2 vt=vec2(dot(V,tg),-V.y)/max(dot(V,Ng),.22);vec2 q=clamp((rw-id-vt*uRoom.w-vec2(-.04,.12))/vec2(1.08,.82),.015,.985);
-        vec3 rc=textureGrad(uRooms,(vec2(floor(h4*4.),floor(fract(h4*13.7)*4.))+q)*.25,r1*.23,r2*.3).rgb;col+=rc*(uRoom.y*(.5+fract(h3*41.)))*(1.-.7*pow(1.-nv,3.));}}
+      if(h3<uRoom.x){vec3 tg=normalize(cross(vec3(0.,1.,0.),Ng));vec2 dr=-vec2(dot(V,tg),-V.y)/max(dot(V,Ng),.12)*uRoom.w,q0=(rw-id-vec2(.02,.20))/vec2(.96,.74),h5=fract(vec2(h3*41.7+h4,h4*57.3));
+        dr=mix(sign(dr)*1e-3,dr,step(vec2(1e-3),abs(dr)));vec2 tt=(step(0.,dr)-q0)/dr;float th=min(1.,min(tt.x,tt.y));vec2 ph=clamp(q0+dr*th,.02,.98),ce=vec2(floor(h4*4.),floor(fract(h4*13.7)*4.));
+        vec3 rc=th>=1.?textureGrad(uRooms,(ce+ph)*.25,r1*.26,r2*.33).rgb:textureLod(uRooms,(ce+vec2(.5,.45))*.25,5.).rgb*mix(1.25,.7,th)*(tt.y<tt.x&&dr.y>0.?.5:1.);
+        float cw=h5.x<.72?.07+.20*h5.x:0.,cx=min(q0.x,1.-q0.x),cu=smoothstep(.012,-.012,cx-cw*(1.-.12*q0.y)),bl=h5.y<.24?smoothstep(.01,-.01,q0.y-.15-h5.y*2.2):0.;
+        vec3 cc=mix(vec3(.62,.54,.42),mix(vec3(.42,.16,.10),vec3(.28,.36,.42),step(.5,h5.y)),step(.45,h5.x))*(.32+.16*sin(cx*120.+q0.y*2.));rc=mix(rc,cc*vec3(1.,.80,.56),cu);rc=mix(rc,vec3(.50,.42,.30)*(.42+.26*step(.45,fract(q0.y*34.))),bl);
+        rc*=mix(vec3(1.12,.86,.60),vec3(.80,.92,1.),step(.90,h5.x));col+=rc*(uRoom.y*(.55+.8*h5.y))*(1.-.6*pow(1.-nv,4.));}}
   #endif
   #ifdef VTINT
     col+=alb*uMat.w;
