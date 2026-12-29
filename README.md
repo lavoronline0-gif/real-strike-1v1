@@ -82,4 +82,14 @@ Prova completa con due telefoni emulati, uno contro l'altro, tramite il server v
 node tools/build.mjs --dev && node tools/duel.mjs server prove/
 ```
 
+Controlli automatici sulla geometria delle mappe (richiedono Blender per Python e i file grezzi della cottura in `/opt/build/raw`):
+
+| Script in `tools/blender/` | Che cosa trova |
+|---|---|
+| `scansione.py <mappa>` | muri bucati e oggetti visibili ma attraversabili |
+| `invisibili.py <mappa>` | muri invisibili: il giocatore si ferma dove non si vede niente |
+| `retro.py <mappa>` | punti da cui si vede dentro un muro |
+| `coincidenti.py <mappa>` | superfici sovrapposte che sfarfallano |
+
+
 Autori e licenze del materiale usato: [CREDITS.md](CREDITS.md).
