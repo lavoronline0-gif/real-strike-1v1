@@ -21,7 +21,7 @@ export class Assets {
   }
   /** o: {srgb, wrap, max, mips, keep} */
   tex(url, o = {}) {
-    const half = this.g.tier.half && !o.keep, k = url + (half ? '#h' : '');
+    const half = this.g.tier.half && !o.keep, k0 = url + (half ? '#h' : ''), k = o.max && o.max < 2048 && !this.cache.has(k0) ? k0 + '#' + o.max : k0;
     return this.once(k, async () => { const lim = o.max ? (half ? o.max / 2 : o.max) : half ? 512 : 0; const im = await this.image(url, lim); const t = new THREE.Texture(im); t.flipY = false; t.wrapS = o.clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.wrapT = o.clamp || o.clampT ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.userData = { w: im.width, h: im.height }; t.colorSpace = THREE.NoColorSpace; t.internalFormat = null; t.generateMipmaps = o.mips !== false; t.minFilter = o.mips === false ? THREE.LinearFilter : THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = o.aniso === 0 ? 1 : Math.min(this.g.tier.aniso, this.g.maxAniso); if (o.srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; t.name = url; this.g.r.initTexture(t); if (im.close) setTimeout(() => im.close(), 50); return t; });
   }
   /** coppia di texture PBR <nome>_c.webp / <nome>_n.jpg */

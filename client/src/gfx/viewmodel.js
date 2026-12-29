@@ -4,6 +4,7 @@ import { SkeletonUtils } from './skel.js';
 import { Rig, POSES } from './rig.js';
 import { WR, HoldPose, WeaponModel, sm, bump } from './weaponrig.js';
 import { W } from '../../../shared/weapons.js';
+import { CAMOS } from './soldier.js';
 import { clamp } from '../../../shared/math.js';
 const V3 = THREE.Vector3, Q = THREE.Quaternion, M4 = THREE.Matrix4, E = THREE.Euler;
 const _v = new V3(), _q = new Q(), _q2 = new Q(), _m = new M4(), _m2 = new M4(), _e = new E(0, 0, 0, 'YXZ'), PR = new V3(0.55, -0.85, 0.25), PL = new V3(-0.62, -0.78, 0.15), _pole = new V3();
@@ -15,12 +16,13 @@ export class Viewmodel {
     this.s = { kz: new Spring(320, 26), kp: new Spring(260, 19), ky: new Spring(240, 18), kr: new Spring(210, 15), sx: new Spring(130, 17), sy: new Spring(130, 17), land: new Spring(170, 16) }; this.pos = new V3(); this.rot = new E(0, 0, 0, 'YXZ'); this.muzzle = new V3(); this.eject = new V3(); this.sprintK = 0; this.crK = 0; this.airK = 0; this.eqK = 1; this.pitchV = this.yawV = 0; this.fireT = 9; this.camKick = new V3();
   }
   async init(skin) {
-    const [g, t, n] = await Promise.all([this.a.glb('models/arms.glb'), this.a.pbr('arms'), this.a.glb('models/mk2.glb')]); const o = SkeletonUtils.clone(g.scene); this.armRoot = new THREE.Group(); this.armRoot.add(o); this.root.add(this.armRoot); o.updateMatrixWorld(true); this.rig = new Rig(o);
-    this.camo = { uCamo: { value: [new V3(), new V3(), new V3()] }, uCamoT: { value: t.c }, uCamoK: { value: 0 } }; this.armMat = this.g.mat({ name: 'arms', c: t.c, n: t.n, probe: this.probe, vm: true, nofog: true, bump: 1.0, rough: 1.0 }); o.traverse((m) => { if (m.isMesh) { m.material = this.armMat; m.frustumCulled = false; m.renderOrder = -10; this.arms = m; } });
+    const [g, t, mk] = await Promise.all([this.a.glb('models/arms.glb'), this.a.pbr('arms'), this.a.tex('tex/arms_m.webp')]); const o = SkeletonUtils.clone(g.scene); this.armRoot = new THREE.Group(); this.armRoot.add(o); this.root.add(this.armRoot); o.updateMatrixWorld(true); this.rig = new Rig(o);
+    this.camo = { uCamo: { value: [new V3(), new V3(), new V3()] }, uCamoT: { value: mk }, uCamoK: { value: 0 } }; this.armMat = this.g.mat({ name: 'arms', c: t.c, n: t.n, probe: this.probe, vm: true, nofog: true, bump: 1.0, rough: 1.0, camo: this.camo }); o.traverse((m) => { if (m.isMesh) { m.material = this.armMat; m.frustumCulled = false; m.renderOrder = -10; this.arms = m; } });
     // spalle: allinea il centro clavicole alla camera
-    const L = this.rig.b['L UpperArm'], R = this.rig.b['R UpperArm']; const l = new V3().setFromMatrixPosition(L.matrixWorld), r = new V3().setFromMatrixPosition(R.matrixWorld); this.sh = l.add(r).multiplyScalar(0.5); this.nade = await this.model('mk2'); this.nade.g.visible = false; this.root.add(this.nade.g); if (skin) this.setSkin(skin);
+    const L = this.rig.b['L UpperArm'], R = this.rig.b['R UpperArm']; const l = new V3().setFromMatrixPosition(L.matrixWorld), r = new V3().setFromMatrixPosition(R.matrixWorld); this.sh = l.add(r).multiplyScalar(0.5); this.nade = await this.model('mk2'); this.nade.g.visible = false; this.root.add(this.nade.g); if (skin) this.setArms(skin);
   }
-  setSkin(c) { this.skin = c; }
+  /** colori della tenuta sulle maniche */
+  setArms(skin) { const c = CAMOS[(skin && skin.camo) || 'orig'] || CAMOS.orig; this.camo.uCamoK.value = c.k; if (c.c) c.c.forEach((x, i) => this.camo.uCamo.value[i].fromArray(x)); }
   async model(key) {
     if (this.models[key]) return this.models[key]; const names = { ak47: ['ak47', 'ak47mag'], sr762: ['sr762', 'sr762acc'] }[key] || [key]; const [g, ...T] = await Promise.all([this.a.glb(`models/${key}.glb`), ...names.map((n) => this.a.pbr(n))]); if (this.models[key]) return this.models[key]; const M = {};
     names.forEach((n, i) => { M[n] = this.g.mat({ name: 'vm_' + n, c: T[i].c, n: T[i].n, probe: this.probe, vm: true, nofog: true }); }); const m = new WeaponModel(key, g, (n) => M[n.split('.')[0]] || (/glass/.test(n) ? (this.glass ||= this.g.mat({ tint: [0.02, 0.025, 0.03], probe: this.probe, vm: true, nofog: true, rough: 0.1 })) : M[names[0]])); m.meshes.forEach((x) => { x.renderOrder = -10; }); this.models[key] = m; return m;

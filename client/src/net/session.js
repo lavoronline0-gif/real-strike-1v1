@@ -6,9 +6,11 @@ import { lerpAngle, clamp } from '../../../shared/math.js';
 
 export class Session {
   constructor(tr) {
-    this.tr = tr; this.id = 0; this.room = null; this.on = {}; this.rtt = 0; this.pingT = 0; this.world = null; this.reset(); this.seq = 0;
-    tr.onJSON = (m) => this.json(m); tr.onBin = (b) => { if (b[0] === PK_SNAP) this.snapshot(decodeSnapshot(b)); }; tr.onClose = (c) => this.fire('close', c);
+    this.id = 0; this.room = null; this.on = {}; this.rtt = 0; this.pingT = 0; this.world = null; this.reset(); this.seq = 0;
+    this.bind(tr);
   }
+  /** collega un trasporto (anche dopo una riconnessione) */
+  bind(tr) { this.tr = tr; tr.onJSON = (m) => { if (this.tr === tr) this.json(m); }; tr.onBin = (b) => { if (this.tr === tr && b[0] === PK_SNAP) this.snapshot(decodeSnapshot(b)); }; tr.onClose = (c) => { if (this.tr === tr) this.fire('close', c); }; }
   reset() { this.pred = newPlayerState(); this.prevPred = newPlayerState(); this.pending = []; this.snaps = []; this.last = null; this.off = null; this.jit = 1; this.delay = 5; this.ex = this.ey = this.ez = 0; this.evq = []; this.outq = []; this.alive = false; this.enemy = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, crouch: 0, ads: 0, f: 0, alive: 0, wa: 0, wb: 5, pp: 0, ok: false }; }
   fire(k, ...a) { const f = this.on[k]; if (f) f(...a); }
   hello(o) { this.tr.sendJSON({ t: 'hello', v: PROTOCOL, ...o }); }
