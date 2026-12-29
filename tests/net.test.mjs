@@ -28,7 +28,7 @@ test('partita completa su due client con 90 ms di latenza', async () => {
   run(b2, (s, k) => { k.yaw += 0.03; k.my = 1; }); await until(() => a.msgs.some((m) => m[0] === 'result') && b2.msgs.some((m) => m[0] === 'result'), 30000, 'fine partita'); const r = a.msgs.find((m) => m[0] === 'result')[1]; assert.equal(r.r.winner, 'pid-Luca'); assert.equal(r.series['pid-Luca'], 1);
   step('rivincita');
   // rivincita immediata
-  a.msgs.length = b2.msgs.length = 0; a.send({ t: 'rematch' }); b2.send({ t: 'rematch' }); await until(() => a.msgs.some((m) => m[0] === 'load'), 3000, 'rivincita'); a.send({ t: 'loaded' }); b2.send({ t: 'loaded' }); await until(() => b2.msgs.some((m) => m[0] === 'begin'), 3000, 'nuova partita'); await until(() => a.last.k === 0 && a.last.phase === PHASE.COUNTDOWN, 3000, 'punteggio azzerato');
+  a.msgs.length = b2.msgs.length = 0; a.send({ t: 'rematch' }); b2.send({ t: 'rematch' }); await until(() => a.msgs.some((m) => m[0] === 'load'), 3000, 'rivincita'); a.send({ t: 'loaded' }); b2.send({ t: 'loaded' }); await until(() => b2.msgs.some((m) => m[0] === 'begin'), 3000, 'nuova partita'); await until(() => a.last?.k === 0 && a.last?.phase === PHASE.COUNTDOWN, 3000, 'punteggio azzerato');
   step('abbandono');
   // abbandono definitivo
   b2.send({ t: 'leave' }); await until(() => a.msgs.some((m) => m[0] === 'left'), 3000, 'left'); for (const s of [a, b2]) { clearInterval(s.loop); s.tr.close(); }
