@@ -14,7 +14,7 @@ export class World {
   add(c) {
     // c = {t:'b'|'c'|'r', c:[x,y,z], h:[hx,hy,hz], y:yaw, r:radius, p:pitch, m:surface, f:flags}
     const o = { i: this.list.length, t: c.t, x: c.c[0], y: c.c[1], z: c.c[2], m: c.m | 0, f: c.f ?? 7, ent: c.ent ?? -1 };
-    if (c.t === 'c') { o.r = c.r; o.hy = c.h; o.minY = o.y - o.hy; o.maxY = o.y + o.hy; o.ax = o.az = o.r; }
+    if (c.t === 'c') { o.r = c.r; o.hy = typeof c.h === 'number' ? c.h : c.h[1]; o.minY = o.y - o.hy; o.maxY = o.y + o.hy; o.ax = o.az = o.r; }
     else {
       o.hx = c.h[0]; o.hy = c.h[1]; o.hz = c.h[2]; const yaw = c.y || 0; o.cs = Math.cos(yaw); o.sn = Math.sin(yaw);
       if (c.t === 'r') { // rampa: box ruotato in yaw e poi inclinato di pitch attorno all'asse locale X (sale verso -Z locale con pitch > 0)
