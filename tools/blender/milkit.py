@@ -109,8 +109,8 @@ def quonset(m, x, z, yaw, L=11.0, R=3.7, n=14, base=.35, tint=(.72, .68, .58), b
             Z = np.unique(np.concatenate([R * np.cos(np.linspace(0, PI, 15)), [-door / 2, door / 2]])); o = A([-L / 2, 0, -R]); u = A([0, 0, 1.]); C1 = m.chart(o, u, (0, 1, 0), 2 * R, base + R, .6); C2 = m.chart(o + u * 2 * R + A([.04, 0, 0]), -u, (0, 1, 0), 2 * R, base + R, .6); H = lambda c: base + math.sqrt(max(R * R - c * c, 0))
             for c0, c1 in zip(Z, Z[1:]):
                 y0 = dh if abs((c0 + c1) / 2) < door / 2 else 0; Q = [(c0, y0), (c1, y0), (c1, H(c1)), (c0, H(c0))]; PP = A([(-L / 2, y, c) for c, y in Q]); UV = [(c / 2.4, -y / 2.4) for c, y in Q]; n0 = A([-1., 0, 0]); T = [(*(A(tint) * .9), .6 if y < .01 else 1) for _, y in Q]; m.add('corrold', PP, [n0] * 4, UV, [0, 1, 2, 0, 2, 3], T, ch=C1); m.add('corrold', PP + A([.04, 0, 0]), [-n0] * 4, UV, [0, 2, 1, 0, 3, 2], T, ch=C2)
-            for s in (-1, 1): m.col((-L / 2, dh / 2, s * (door / 2 + R) / 2), (.1, dh, R - door / 2), 0, 'metal'); m.bar('paint', (-L / 2 - .02, 0, s * door / 2), (-L / 2 - .02, dh, s * door / 2), .12, .12, (.35, .10, .06))
-            m.col((-L / 2, (dh + R + base) / 2, 0), (.1, R + base - dh, R * 1.6), 0, 'metal'); m.bar('paint', (-L / 2 - .02, dh, -door / 2 - .06), (-L / 2 - .02, dh, door / 2 + .06), .12, .12, (.35, .10, .06)); return C1
+            for s in (-1, 1): m.col((-L / 2, dh / 2, s * (door / 2 + R) / 2), (.1, dh, R - door / 2), 0, 'metal'); m.bar('paint', (-L / 2 - .01, 0, s * door / 2), (-L / 2 - .01, dh, s * door / 2), .12, .12, (.35, .10, .06))
+            m.col((-L / 2, (dh + R + base) / 2, 0), (.1, R + base - dh, R * 1.6), 0, 'metal'); m.bar('paint', (-L / 2 - .01, dh, -door / 2 - .06), (-L / 2 - .01, dh, door / 2 + .06), .12, .12, (.35, .10, .06)); return C1
 def tower(m, x, z, yaw, h=3.4, s=1.55, tint=(.86, .80, .68)):
     """torretta di guardia in legno: piattaforma, sacchi di sabbia, tettoia e scala verso +z locale"""
     t = A(tint); wd = lambda a, b, w=.15, hh=None, k=1, **q: m.bar('planks', a, b, w, hh, t * k * m.rng.uniform(.85, 1.1), **q)

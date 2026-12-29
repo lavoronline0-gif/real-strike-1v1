@@ -49,12 +49,33 @@ def one(key):
     bpy.context.view_layer.update(); bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in obs]; bpy.context.view_layer.objects.active = obs[0]; bpy.ops.object.make_single_user(object=True, obdata=True); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     if len(obs) > 1: bpy.ops.object.join()
     o = bpy.context.view_layer.objects.active; deci(o, s[0]); extract(o, key, s[1])
+def buchi(A, o, lo, hi, n=64):
+    """percentuale di raggi che attraversano il modulo ridotto dove l'originale e' pieno"""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    B = BVHTree.FromPolygons([v.co for v in o.data.vertices], [tuple(p.vertices) for p in o.data.polygons]); h = tot = 0
+    for d in ((0, 1, 0), (.55, .8, 0), (-.55, .8, 0), (0, .8, .5)):
+        d = Vector(d).normalized()
+        for u in np.linspace(lo[0] + .004, hi[0] - .004, n):
+            for w in np.linspace(lo[2] + .004, hi[2] - .004, n):
+                p = Vector((u, lo[1], w)) - d * 3; r = A.ray_cast(p, d)
+                if r[0] is None: continue
+                tot += 1; q = B.ray_cast(p, d); h += q[0] is None or q[3] > r[3] + .12
+    return 100 * h / max(1, tot)
+def sicura(o, t):
+    """riduce i triangoli ma si ferma prima di bucare i muri: se un raggio passa dove non deve, riprova con piu' triangoli"""
+    from mathutils.bvhtree import BVHTree
+    m0 = o.data.copy(); n = sum(len(p.vertices) - 2 for p in m0.polygons); A = BVHTree.FromPolygons([v.co for v in m0.vertices], [tuple(p.vertices) for p in m0.polygons]); a = np.array([tuple(v.co) for v in m0.vertices]); lo, hi = a.min(0), a.max(0)
+    while True:
+        o.data = m0.copy(); deci(o, t); h = buchi(A, o, lo, hi)
+        if h < .12 or t >= n: print('RIDUZIONE', o.name, n, '->', min(t, n), 'buchi %.2f%%' % h, flush=True); return
+        t = int(t * 1.4)
 def kit(n):
     pat, t, px = KITS[n]; obs = load(n)
     for o in obs:
         k = o.name.replace(n + '_', '')
         if not re.search(pat, k): continue
-        mw = o.matrix_world.copy(); o.parent = None; o.matrix_world = mw; o.location = (0, 0, 0); bpy.context.view_layer.update(); bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.make_single_user(object=True, obdata=True); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); deci(o, 250 if k.startswith('wall') else 440 if k.startswith('window') else t); extract(o, n + '.' + k, px)
+        mw = o.matrix_world.copy(); o.parent = None; o.matrix_world = mw; o.location = (0, 0, 0); bpy.context.view_layer.update(); bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.make_single_user(object=True, obdata=True); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); sicura(o, 250 if k.startswith('wall') else 440 if k.startswith('window') else t); extract(o, n + '.' + k, px)
 a = sys.argv[1:]
 if a and ':' in a[0]: k, r = a[0].split(':'); KITS[k] = (r, *KITS[k][1:]); a = [k]
 jobs = [('p', k) for k in SPEC] + [('k', k) for k in KITS]

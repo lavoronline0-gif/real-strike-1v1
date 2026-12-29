@@ -59,8 +59,8 @@ def balcony(x, y, w=2.5):
 def fascia(W, tint, y0=2.95, y1=3.55, x0=0, trimc=(.62, .60, .56)): m.box('paint', (x0 + W / 2, y0, .07), (W, y1 - y0, .14), 0, tint, 'sewud', col=False, kind='vl')
 def recess(o, k, tint=(.8, .74, .64), pw=16, col=WARM, dep=.95):
     """vetrina: vano con fondale luminoso, vetro e telaio"""
-    x0, y0, x1, y1 = o; w, h = x1 - x0, y1 - y0; u, v = (k % 2) * .5, (k // 2) * .5; z = -.35 - dep; m.add('shops', [(x0 - .3, y0 - .05, z), (x1 + .3, y0 - .05, z), (x1 + .3, y1 + .1, z), (x0 - .3, y1 + .1, z)], [(0, 0, 1)] * 4, [(u + .004, v + .496), (u + .496, v + .496), (u + .496, v + .004), (u + .004, v + .004)], [0, 1, 2, 0, 2, 3], 1); m.box('wood', ((x0 + x1) / 2, y0 - .06, -.35 - dep / 2 + .1), (w + .6, .06, dep + .2), 0, (.7, .6, .5), 'su', col=False, kind='vl'); m.rect('plast', (x0 - .3, y1 + .1, z), (1, 0, 0), (0, 0, 1), w + .6, dep + .1, tint, kind='vl')
-    for sx, uu in ((x0 - .3, (0, 0, -1)), (x1 + .3, (0, 0, 1))): m.rect('plast', (sx, y0 - .05, -.35 if uu[2] < 0 else z), uu, (0, 1, 0), dep, h + .15, tint, kind='vl')
+    x0, y0, x1, y1 = o; w, h = x1 - x0, y1 - y0; u, v = (k % 2) * .5, (k // 2) * .5; z = -.35 - dep; m.add('shops', [(x0 - .24, y0 - .05, z), (x1 + .24, y0 - .05, z), (x1 + .24, y1 + .1, z), (x0 - .24, y1 + .1, z)], [(0, 0, 1)] * 4, [(u + .004, v + .496), (u + .496, v + .496), (u + .496, v + .004), (u + .004, v + .004)], [0, 1, 2, 0, 2, 3], 1); m.box('wood', ((x0 + x1) / 2, y0 - .06, -.35 - dep / 2 + .1), (w + .48, .06, dep + .2), 0, (.7, .6, .5), 'su', col=False, kind='vl'); m.rect('plast', (x0 - .24, y1 + .1, z), (1, 0, 0), (0, 0, 1), w + .48, dep + .1, tint, kind='vl')
+    for sx, uu in ((x0 - .24, (0, 0, -1)), (x1 + .24, (0, 0, 1))): m.rect('plast', (sx, y0 - .05, -.35 if uu[2] < 0 else z), uu, (0, 1, 0), dep, h + .15, tint, kind='vl')
     m.rect('vetro', (x0, y0, -.10), (1, 0, 0), (0, 1, 0), w, h, 1, kind='vl', bake=False); [m.bar('paint', a, b, .07, .07, DK, up=(0, 0, 1)) for a, b in (((x0, y0 + .03, -.1), (x1, y0 + .03, -.1)), ((x0, y1 - .03, -.1), (x1, y1 - .03, -.1)), ((x0 + .03, y0, -.1), (x0 + .03, y1, -.1)), ((x1 - .03, y0, -.1), (x1 - .03, y1, -.1)), (((x0 + x1) / 2, y0, -.1), ((x0 + x1) / 2, y1, -.1)))]; pw and m.lamp((x0 + x1) / 2, y1 - .05, -.55, pw, col, .6, (150, wdir((0, -.8, .75))), 0)
 def shopfront(b, s, bays, mat='plast', col=(.5, .45, .38), trim=(.55, .54, .52), band=None, coll=True):
     """piano terra di un palazzo chiuso: bays = [(tipo, larghezza, dato)]"""
@@ -68,7 +68,7 @@ def shopfront(b, s, bays, mat='plast', col=(.5, .45, .38), trim=(.55, .54, .52),
     for k, w, *a in bays:
         o = dict(shop=(X + .28, .48, X + w - .28, 2.80), door=(X + w / 2 - .62, 0, X + w / 2 + .62, 2.65), shut=(X + .28, 0, X + w - .28, 2.80)).get(k); cts.append((k, X, w, o, a)); o and ops.append(o); X += w
     with m.at(x, 0, z, yaw):
-        ch = m.wall((0, -.175), (W, -.175), 0, 3.9, .35, mat, None, ops, t, back=False, col=False, cap=False, grime=.5, d=.62)[0]; m.box('conc', (W / 2, 3.60, .10), (W + .16, .30, .22), 0, trim, 'sewud', col=False, d=.4); [m.box(mat, (min(max(q, .16), W - .16), 0, .035), (.32, 3.6, .07), 0, tuple(.92 * q2 for q2 in (t if np.ndim(t) else (t,) * 3)), 'sew', col=False, d=.4, grime=.5) for q in np.cumsum([0] + [c[2] for c in cts])]
+        ch = m.wall((0, -.175), (W, -.175), 0, 3.9, .35, mat, None, ops, t, back=False, col=False, cap=False, ends=False, grime=.5, d=.62)[0]; m.box('conc', (W / 2, 3.60, .10), (W + .16, .30, .22), 0, trim, 'sewud', col=False, d=.4); [m.box(mat, (min(max(q, .16), W - .16), 0, .035), (.32, 3.6, .07), 0, tuple(.92 * q2 for q2 in (t if np.ndim(t) else (t,) * 3)), 'sew', col=False, d=.4, grime=.5) for q in np.cumsum([0] + [c[2] for c in cts])]
         for k, X, w, o, a in cts:
             if k == 'shop': recess(o, a[0]); m.box('stone', (X + w / 2, .40, .02), (w - .4, .08, .2), 0, .9, 'sewu', col=False, kind='vl')
             elif k == 'door':

@@ -17,7 +17,7 @@ def gd(n, x, z, w, rot=0, h=None, **k): m.decal(n, G0, *g(x, z), w, h, rot=rot, 
 HW, RT = 3.2, 3.45; sandc = (1.0, .93, .80); m.box('slab', (0, 0, 0), (12.9, .06, 8.9), 0, 1, 'snewu', d=.9, col=False); m.col((0, 0, 0), (12.9, .13, 8.9), 0, 'concrete')
 ops = [(1.2, 1.0, 2.7, 2.15), (4.3, 1.0, 5.8, 2.15), (8.2, 0, 9.5, 2.2), (10.2, 1.0, 11.2, 2.15)]; opE = [(5.35, 0, 6.65, 2.2)]
 def toc(s):
-    W = m.wall((-6 * s, 4 * s), (6 * s, 4 * s), .0, HW, .3, 'plast', 'plin', ops, tint=sandc, tb=(1, .97, .90), cap=False, ys=[1.0]); E = m.wall((6 * s, 4 * s), (6 * s, -4 * s), .0, HW, .3, 'plast', 'plin', opE, tint=sandc, tb=(1, .97, .90), cap=False, ys=[1.0], uvo=2, ends=False)
+    W = m.wall((-6.15 * s, 4 * s), (6.15 * s, 4 * s), .0, HW, .3, 'plast', 'plin', [(o[0] + .15, o[1], o[2] + .15, o[3]) for o in ops], tint=sandc, tb=(1, .97, .90), cap=False, ys=[1.0]); E = m.wall((6 * s, 3.85 * s), (6 * s, -3.85 * s), .0, HW, .3, 'plast', 'plin', [(o[0] - .15, o[1], o[2] - .15, o[3]) for o in opE], tint=sandc, tb=(1, .97, .90), cap=False, ys=[1.0], uvo=2, ends=False)
     with m.at(-6 * s, 0, 4 * s, 0 if s > 0 else PI):
         for i, o in enumerate(ops):
             if o[1] < .5: continue
@@ -25,7 +25,7 @@ def toc(s):
             if i == 1: e = m.ent('glass', cx, cy, 0); m.col((cx, cy, 0), (w, h, .04), 0, 'glass', 3, e); winbars(m, o[0], o[1], w, h, 2, 1, .06, (.16, .15, .12), glass=False)
             elif i == 0: [m.bar('paint', (o[0] + k * w / 6, o[1], .02), (o[0] + k * w / 6, o[3], .02), .022, None, (.12, .12, .11), ends=False) for k in range(1, 6)]; winbars(m, o[0], o[1], w, h, 1, 1, .05, (.16, .15, .12), glass=False); m.col((cx, cy, 0), (w, h, .06), 0, 'metal', F_MOVE)
             else: bags(m, [(o[0] - .15, .30), (o[2] + .15, .30)], 3, o[1] - .02, tint=sandc, col=False); m.col((cx, o[1] + .17, .30), (w + .3, .36, .3), 0, 'dirt'); m.box('conc', (cx, o[1] - .16, .32), (w + .5, .14, .36), 0, .95, 'snewud', kind='vl', col=False)
-    m.decal('leak0', W[0], 3.5, 2.3, 1.6, off=.006, a=.7); m.decal('leak1', W[0], 7.2, 2.3, 1.3, off=.006, a=.7); m.decal('toc', W[0], 8.85, 2.66, 1.7, off=.012); m.decal('crack1', W[0], 6.9, 1.4, 1.5, off=.005, a=.7); m.decal('st_raven', E[0], 2.4, 1.7, 1.7, off=.008, a=.75); m.decal('leak2', E[0], 7.2, 2.3, 1.2, off=.006, a=.7); m.decal('s_volt' if s > 0 else 's_no', E[0], 7.4, 1.65, .36, off=.012)
+    m.decal('leak0', W[0], 3.65, 2.3, 1.6, off=.006, a=.7); m.decal('leak1', W[0], 7.35, 2.3, 1.3, off=.006, a=.7); m.decal('toc', W[0], 9.00, 2.66, 1.7, off=.012); m.decal('crack1', W[0], 7.05, 1.4, 1.5, off=.005, a=.7); m.decal('st_raven', E[0], 2.25, 1.7, 1.7, off=.008, a=.75); m.decal('leak2', E[0], 7.05, 2.3, 1.2, off=.006, a=.7); m.decal('s_volt' if s > 0 else 's_no', E[0], 7.25, 1.65, .36, off=.012)
     X = 6 * s; m.box('conc', (X * 1.0 + .22 * s, 2.36, -2.0 * s), (.8, .10, 1.8), 0, 1, 'snewud', d=.6, col=False)  # pensilina
     # scala esterna in cemento/acciaio lungo il lato corto
     stairs(m, 6.78 * s, 0, 4.55 * s, 0 if s > 0 else PI, 1.1, RT, 4.75, 'grate', (.40, .36, .26), rails=(False, True) if s > 0 else (False, True)); m.box('grate', (6.78 * s, RT - .06, -.85 * s), (1.16, .06, 1.35), 0, 1.6, 'ud', col=False, d=.8); m.col((6.78 * s, RT - .1, -.85 * s), (1.16, .2, 1.35), 0, 'metal'); railing(m, [(7.34 * s, RT, -.17 * s), (7.34 * s, RT, -1.5 * s), (6.2 * s, RT, -1.5 * s)], tint=(.40, .36, .26)); m.bar('paint', (7.3 * s, 0, -1.45 * s), (7.3 * s, RT, -1.45 * s), .09, None, (.40, .36, .26), ends=False); m.col((7.3 * s, RT / 2, -1.45 * s), (.1, RT, .1), 0, 'metal')
