@@ -63,7 +63,16 @@ def bake(s, res=2048, spp=(96, 64, 48), vspp=(128, 96), probes=(2.0, (.9, 2.5, 4
     def rimg(): a = np.empty(res * res * 4, np.float32); s._img.pixels.foreach_get(a); return a.reshape(res, res, 4)
     def rv(o): c = o.data.color_attributes['bake']; a = np.empty(len(o.data.vertices) * 4, np.float32); c.data.foreach_get('color', a); return a.reshape(-1, 4)[:, :3].copy()
     for o in (vl, pb): o.data.color_attributes.active_color = o.data.color_attributes['bake']
-    light(s, True, True); _bake(s, [lm], {'INDIRECT'}, spp[0], False); ind = rimg(); log('indiretta'); light(s, False, True); _bake(s, [lm], {'DIRECT'}, spp[1], False); dr = rimg(); log('cielo'); light(s, True, False); _bake(s, [lm], {'DIRECT'}, spp[2], False); sn = rimg(); log('sole')
+    # salvataggi intermedi: se la cottura si interrompe riparte dall'ultimo passaggio finito (chiave = geometria + luci + campioni)
+    import hashlib, os; hh = hashlib.md5(repr((res, spp, vspp, probes, s.lamps, A(s.sund).round(5).tolist(), A(s.sunc).tolist())).encode()); hh.update(s.wimg.tobytes())
+    for k in ('lm', 'vl'):
+        for _, g in s.bk[k]: [hh.update(np.ascontiguousarray(g[q]).tobytes()) for q in sorted(g) if isinstance(g[q], np.ndarray)]
+    CKD = '/opt/build/ck/'; os.makedirs(CKD, exist_ok=True); sig = hh.hexdigest()[:12]
+    def ck(name, sun, amb, ob, flt, n, vert, get):
+        f = f'{CKD}{sig}_{name}.npy'
+        if os.path.exists(f): log(name, '(ripreso)'); return np.load(f)
+        light(s, sun, amb); _bake(s, [ob], {flt}, n, vert); r = get(); np.save(f + '.tmp.npy', r); os.replace(f + '.tmp.npy', f); log(name); return r
+    ind = ck('indiretta', True, True, lm, 'INDIRECT', spp[0], False, rimg); dr = ck('cielo', False, True, lm, 'DIRECT', spp[1], False, rimg); sn = ck('sole', True, False, lm, 'DIRECT', spp[2], False, rimg)
     from scipy.ndimage import distance_transform_edt as edt
     cov = np.zeros((res, res), bool); tot = ind[..., :3] + dr[..., :3]; cov = (ind[..., 3] > .5) & (tot.max(-1) > np.median(tot[ind[..., 3] > .5]) * .012); ix = edt(~cov, return_distances=False, return_indices=True); fill = lambda a: a[ix[0], ix[1]]
     amb = oidn(fill(tot)); amb = fill(np.where(cov[..., None], amb, 0)); sl = oidn(fill(np.repeat(sn[..., :1], 3, -1))); vis = np.zeros((res, res), np.float32); mx = float(s.sunc[0])
@@ -71,14 +80,14 @@ def bake(s, res=2048, spp=(96, 64, 48), vspp=(128, 96), probes=(2.0, (.9, 2.5, 4
         nl = float(c.n @ s.sund); x, y, w, h = c.r[:4]
         if nl > .03: vis[y:y + h, x:x + w] = np.clip(sl[y:y + h, x:x + w, 0] / (mx * nl), 0, 1)
     s.LM, s.VIS = amb, vis; log('denoise', _oidn.get('used'))
-    light(s, True, True); _bake(s, [vl], {'INDIRECT'}, vspp[0], True); a = rv(vl); light(s, False, True); _bake(s, [vl], {'DIRECT'}, vspp[1], True); a += rv(vl); log('vertici', len(a)); bad = a.max(-1) < np.median(a.max(-1)) * .02; s.vbad = float(bad.mean()); E = np.concatenate([np.concatenate([g['I'][:, [0, 1]], g['I'][:, [1, 2]], g['I'][:, [2, 0]]]) + o for (_, g), o in zip(s.bk['vl'], voff)]); E = np.concatenate([E, E[:, ::-1]]); ok = ~bad  # i vertici sepolti prendono la luce dai vicini
+    a = ck('vert_ind', True, True, vl, 'INDIRECT', vspp[0], True, lambda: rv(vl)); a = a + ck('vert_dir', False, True, vl, 'DIRECT', vspp[1], True, lambda: rv(vl)); log('vertici', len(a)); bad = a.max(-1) < np.median(a.max(-1)) * .02; s.vbad = float(bad.mean()); E = np.concatenate([np.concatenate([g['I'][:, [0, 1]], g['I'][:, [1, 2]], g['I'][:, [2, 0]]]) + o for (_, g), o in zip(s.bk['vl'], voff)]); E = np.concatenate([E, E[:, ::-1]]); ok = ~bad  # i vertici sepolti prendono la luce dai vicini
     for _ in range(6):
         k = ~ok[E[:, 0]] & ok[E[:, 1]]; e = E[k]
         if not len(e): break
         n = np.bincount(e[:, 0], minlength=len(a)); w = np.column_stack([np.bincount(e[:, 0], a[e[:, 1], c], len(a)) for c in range(3)]); z = n > 0; a[z] = w[z] / n[z][:, None] * .8; ok = ok | z
     a[~ok] = np.median(a, 0) * .12
     for (m, g), o in zip(s.bk['vl'], voff): g['A'] = a[o:o + len(g['P'])]
-    light(s, True, True); _bake(s, [pb], {'INDIRECT'}, vspp[0], True); p = rv(pb); light(s, False, True); _bake(s, [pb], {'DIRECT'}, vspp[1], True); p += rv(pb); p = p.reshape(len(hs), nz, nx, 6, 4, 3).mean(4); ins = p.max((-1, -2)) < np.median(p) * .05
+    p = ck('sonde_ind', True, True, pb, 'INDIRECT', vspp[0], True, lambda: rv(pb)); p = p + ck('sonde_dir', False, True, pb, 'DIRECT', vspp[1], True, lambda: rv(pb)); p = p.reshape(len(hs), nz, nx, 6, 4, 3).mean(4); ins = p.max((-1, -2)) < np.median(p) * .05
     if ins.any(): q = edt(ins, return_distances=False, return_indices=True, sampling=(1.2, 1, 1)); p = p[q[0], q[1], q[2]]
     s.PB = dict(o=[ox, oz], st=st, n=[nx, nz, len(hs)], h=list(hs), a=p); log('sonde', p.shape, 'interne', round(float(ins.mean()), 2)); s.scale = float(np.percentile(amb.max(-1)[cov], 99.7)); s.ENV = []; sc = bpy.context.scene; light(s, True, True); neonpano(s)
     for o in envs: s.ENV.append(pano(s, o))

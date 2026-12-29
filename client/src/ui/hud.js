@@ -14,7 +14,7 @@ export class Hud {
 <div class="map"><div class="mi"><canvas></canvas></div><i class="mp"></i><s class="me"></s></div><div class="net"></div>
 <div class="feed"></div><div class="ban"><b></b><span></span></div><div class="cnt"></div><div class="tst"></div>
 <div class="bot"><div class="hp"><div class="hb"><s></s><i></i></div><b class="hn">100</b>${icon('plus')}</div><div class="am btn" data-k="swap"><img class="wi" alt=""><div><b class="mg">30</b><span class="rs">/ 150</span></div><em class="wn"></em></div></div>
-<div class="dead"><small>Eliminato da</small><b class="k"></b><span class="w"></span><p class="t"></p></div>
+<div class="dead"><small>Colpo finale di</small><b class="k"></b><span class="w"></span><p class="t"></p></div>
 <div class="stick"><i></i><s></s></div><div class="nwarn">${icon('nade')}</div>
 ${BT.map(([k, i, t]) => `<div class="btn b-${k}" data-k="${k}" role="button" aria-label="${t}">${icon(i)}${k === 'nade' ? '<u>2</u>' : ''}</div>`).join('')}
 <div class="btn b-pause" data-k="pause" role="button" aria-label="Pausa">${icon('menu')}</div><div class="btn b-emote" data-k="emote" role="button" aria-label="Reazioni">💬</div><div class="emo off">${EM.map((e, i) => `<span data-e="${i}">${e}</span>`).join('')}</div>

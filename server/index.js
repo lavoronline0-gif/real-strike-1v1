@@ -63,4 +63,4 @@ setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminat
 // ciclo di simulazione: tick fisso a 60 Hz con correzione della deriva
 let next = performance.now(); (function loop() { const now = performance.now(); for (const [c, r] of rooms) { try { r.update(); } catch (e) { console.error('room', c, e); rooms.delete(c); } if (r.emptyT > 60) rooms.delete(c); } next += 1000 / 60; if (next < now - 100) next = now; setTimeout(loop, Math.max(0, next - performance.now())); })();
 server.listen(PORT, () => console.log(`REAL STRIKE 1V1 → http://localhost:${PORT}  (mappe: ${Object.keys(maps).join(', ') || 'nessuna'})`));
-export { server };
+export { server, rooms, wss };

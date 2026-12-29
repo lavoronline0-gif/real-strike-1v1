@@ -88,7 +88,7 @@ export class Gfx {
 
   // ---------- fotogramma ----------
   render(dt) {
-    const r = this.r, U = this.U; r.info.reset(); this.size(); this.cam.updateProjectionMatrix(); this.vmCam.updateProjectionMatrix(); U.uVMProj.value.copy(this.vmCam.projectionMatrix); this.scene.updateMatrixWorld(); this.dynShadows();
+    const r = this.r, U = this.U; r.info.reset(); this.size(); this.cam.updateProjectionMatrix(); this.vmCam.updateProjectionMatrix(); U.uVMProj.value.copy(this.vmCam.projectionMatrix); this.scene.updateMatrixWorld(); if (this.lvl) this.lvl.neon(this.cam.position); this.dynShadows();
     const sw = Math.max(2, Math.round(this.rw * this.scale)), sh = Math.max(2, Math.round(this.rh * this.scale)), M = this.main; M.viewport.set(0, 0, sw, sh); M.scissor.set(0, 0, sw, sh); M.scissorTest = this.scale < 1; r.setRenderTarget(M); r.clear(true, true, false); r.render(this.scene, this.cam); this.calls = r.info.render.calls; this.tris = r.info.render.triangles;
     const uvx = sw / this.rw, uvy = sh / this.rh, F = this.F; if (this.bl.length) {
       const D = this.mDown.uniforms; let src = M.texture, w = this.rw, h = this.rh; for (let i = 0; i < this.bl.length; i++) { const b = this.bl[i]; D.uT.value = src; D.uP.value.set(1 / w, 1 / h, this.bloomTh ?? 1.0, i === 0 ? 1 : 0); D.uUV.value.set(i ? 1 : uvx, i ? 1 : uvy); this.fs(this.mDown, b); src = b.texture; w = b.width; h = b.height; }

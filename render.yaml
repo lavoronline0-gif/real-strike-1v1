@@ -1,0 +1,15 @@
+# Pubblicazione su Render.com: New → Blueprint → scegli il repository. Il piano gratuito basta per giocare in due.
+services:
+  - type: web
+    name: real-strike-1v1
+    runtime: node
+    region: frankfurt
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: NPM_CONFIG_PRODUCTION
+        value: "false"
