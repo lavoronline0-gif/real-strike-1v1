@@ -89,6 +89,9 @@ uniform vec3 uAC[6]; uniform float uSunVis;
 #ifdef VTINT
 varying vec4 vTint;
 #endif
+#ifdef RIMU
+uniform vec3 uRim;
+#endif
 #ifdef CAMO
 uniform vec3 uCamo[3]; uniform sampler2D uCamoT; uniform float uCamoK;
 #endif
@@ -225,6 +228,9 @@ void main(){
   #endif
   #ifdef RIM
     col+=RIM*pow(1.-nv,3.)*uEnvP.x*.5;
+  #endif
+  #ifdef RIMU
+    col+=uRim*pow(1.-nv,2.6)*(.55+.45*N.y);
   #endif
   #ifndef NOFOG
     col=applyFog(col,vWP);

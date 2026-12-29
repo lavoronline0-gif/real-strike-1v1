@@ -17,7 +17,7 @@ export class Viewmodel {
   }
   async init(skin) {
     const [g, t, mk] = await Promise.all([this.a.glb('models/arms.glb'), this.a.pbr('arms'), this.a.tex('tex/arms_m.webp')]); const o = SkeletonUtils.clone(g.scene); this.armRoot = new THREE.Group(); this.armRoot.add(o); this.root.add(this.armRoot); o.updateMatrixWorld(true); this.rig = new Rig(o);
-    this.camo = { uCamo: { value: [new V3(), new V3(), new V3()] }, uCamoT: { value: mk }, uCamoK: { value: 0 } }; this.armMat = this.g.mat({ name: 'arms', c: t.c, n: t.n, probe: this.probe, vm: true, nofog: true, bump: 1.0, rough: 1.0, camo: this.camo }); o.traverse((m) => { if (m.isMesh) { m.material = this.armMat; m.frustumCulled = false; m.renderOrder = -10; this.arms = m; } });
+    this.camo = { uCamo: { value: [new V3(), new V3(), new V3()] }, uCamoT: { value: mk }, uCamoK: { value: 0 } }; this.armMat = this.g.mat({ name: 'arms', c: t.c, n: t.n, probe: this.probe, vm: true, vt: true, nofog: true, bump: 1.0, rough: 1.0, camo: this.camo }); o.traverse((m) => { if (m.isMesh) { m.geometry.setAttribute('tint', m.geometry.attributes.color); m.material = this.armMat; m.frustumCulled = false; m.renderOrder = -10; this.arms = m; } });
     // spalle: allinea il centro clavicole alla camera
     const L = this.rig.b['L UpperArm'], R = this.rig.b['R UpperArm']; const l = new V3().setFromMatrixPosition(L.matrixWorld), r = new V3().setFromMatrixPosition(R.matrixWorld); this.sh = l.add(r).multiplyScalar(0.5); this.nade = await this.model('mk2'); this.nade.g.visible = false; this.root.add(this.nade.g); if (skin) this.setArms(skin);
   }
