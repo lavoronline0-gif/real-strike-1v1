@@ -19,7 +19,7 @@ class Chart:
     def uv(s, P): q = P - s.o; return np.column_stack([np.clip(q @ s.u, 0, s.w), np.clip(q @ s.v, 0, s.h)])
 class Map:
     def __init__(s, id, name, bounds, seed=1):
-        s.id, s.name, s.bounds = id, name, bounds; s.mats, s.groups, s.bk, s.charts, s.cols, s.ents, s.spawns, s.lamps, s.glows, s.shafts = {}, {}, {}, [], [], [], [], [], [], []; s.X = (np.eye(3), np.zeros(3), 1.0); s.yaw = 0.0; s.rng = np.random.default_rng(seed); s.props, s.tiles, s.meta = {}, {}, {}; s.killY = -20
+        s.id, s.name, s.bounds = id, name, bounds; s.mats, s.groups, s.bk, s.charts, s.cols, s.ents, s.spawns, s.lamps, s.glows, s.shafts = {}, {}, {}, [], [], [], [], [], [], []; s.X = (np.eye(3), np.zeros(3), 1.0); s.yaw = 0.0; s.glowq = []; s.rng = np.random.default_rng(seed); s.props, s.tiles, s.meta = {}, {}, {}; s.killY = -20
     # ---- trasformazioni ----
     @contextmanager
     def at(s, x=0, y=0, z=0, yaw=0, pitch=0, roll=0, sc=1.0):
@@ -131,13 +131,15 @@ class Map:
                 for zz, sg in ((0, -1), (L, 1)): b0 = len(P); P += [a + z * zz + x * (q[0] + cx) + y * (q[1] + cy) for q in c]; N += [z * sg] * 4; UV += [(q[0] / tile, q[1] / tile) for q in c]; J += [b0, b0 + 1, b0 + 2, b0, b0 + 2, b0 + 3] if sg > 0 else [b0, b0 + 2, b0 + 1, b0, b0 + 3, b0 + 2]
             s.add(mat, P, N, UV, J, tint)
     # ---- oggetti ----
-    def prop(s, key, x, y, z, yaw=0, sc=1.0, pitch=0, roll=0, tint=1, col=None, surf='metal', flags=7, ctr=True, bake=True):
+    def prop(s, key, x, y, z, yaw=0, sc=1.0, pitch=0, roll=0, tint=1, col=None, surf='metal', flags=7, ctr=True, bake=True, lit=None):
         """istanza di un oggetto preparato. col: 'box' | 'cyl' | (w,h,d) | None"""
         if key not in s.props: d = np.load(PR + key + '.npz'); s.props[key] = {k: d[k] for k in ('P', 'N', 'UV', 'I', 'M')} | dict(mats=json.loads(str(d['mats'])), px=int(d['px']))
         p = s.props[key]; P = p['P']; mn, mx = P.min(0), P.max(0); off = A([(mn[0] + mx[0]) / 2, mn[1], (mn[2] + mx[2]) / 2]) if ctr else np.zeros(3)
         with s.at(x, y, z, yaw, pitch, roll, sc):
             for mi in np.unique(p['M']):
-                I = p['I'][p['M'] == mi]; used, inv = np.unique(I, return_inverse=True); mt = p['mats'][mi]; al = s.alpha(mt); s.add(('@' + ('A' if al else 'O') + (mt['c'] or key + str(mi))), P[used] - off, p['N'][used], p['UV'][used], inv.reshape(-1, 3), tint, bake=bake); s.tiles.setdefault('@' + ('A' if al else 'O') + (mt['c'] or key + str(mi)), (mt, p['px']))
+                I = p['I'][p['M'] == mi]; used, inv = np.unique(I, return_inverse=True); mt = p['mats'][mi]
+                if lit is not None and 'glass' in mt['name']: q = P[used]; ci, cj = (lit if isinstance(lit, tuple) else (int(s.rng.integers(60)), int(s.rng.integers(60)))); s.add('panes', q - off, p['N'][used], np.column_stack([(ci + (q[:, 0] + 3) / 3) / 4, (cj + (3 - q[:, 1]) / 3) / 4]), inv.reshape(-1, 3), 1, bake=bake); continue
+                al = 'T' if mt.get('mask') else 'A' if s.alpha(mt) else 'O'; s.add(('@' + al + (mt['c'] or key + str(mi))), P[used] - off, p['N'][used], p['UV'][used], inv.reshape(-1, 3), tint, bake=bake); s.tiles.setdefault('@' + al + (mt['c'] or key + str(mi)), (mt, p['px']))
             if col:
                 w = mx - mn
                 if col == 'cyl': s.ccol((0, w[1] / 2, 0), max(w[0], w[2]) / 2 * .94, w[1], surf, flags)
@@ -152,9 +154,11 @@ class Map:
     def ent(s, type, x, y, z, **k): i = len(s.ents); s.ents.append(dict(type=type, p=[round(float(q), 3) for q in s.pt((x, y, z))], **k)); return i
     def spawn(s, x, y, z, yaw): s.spawns.append(dict(p=[x, y, z], yaw=round(yaw, 4)))
     def lamp(s, x, y, z, power, col=(1, .86, .68), size=.4, spot=None, glow=.5): s.lamps.append((s.pt((x, y, z)), power, col, size, spot)); glow and s.glows.append(dict(p=[round(float(q), 3) for q in s.pt((x, y, z))], c=[round(float(q), 3) for q in col], s=glow))
-    def decal(s, name, ch, x, y, w, h=None, rot=0, tint=1, off=.004, a=1.0):
+    def decal(s, name, ch, x, y, w, h=None, rot=0, tint=1, off=.004, a=1.0, mat='decals'):
         """decalcomania sul piano di un riquadro lightmap: x,y = centro in metri nel riquadro"""
-        r = s.dec['r'][name]; h = h or w * (r[3] - r[1]) / (r[2] - r[0]); c, q = math.cos(rot), math.sin(rot); P = A([ch.o + ch.u * (x + dx * c - dy * q) + ch.v * (y + dx * q + dy * c) + ch.n * off for dx, dy in ((-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2))]); X = s.X; s.X = (np.eye(3), np.zeros(3), 1.0); s.add('decals', P, np.tile(ch.n, (4, 1)), [(r[0], r[3]), (r[2], r[3]), (r[2], r[1]), (r[0], r[1])], [0, 1, 2, 0, 2, 3], (*np.broadcast_to(tint, 3), a), ch=ch, bake=False); s.X = X
+        r = (s.neon if mat == 'neon' else s.dec)['r'][name]; h = h or w * (r[3] - r[1]) / (r[2] - r[0]); c, q = math.cos(rot), math.sin(rot); P = A([ch.o + ch.u * (x + dx * c - dy * q) + ch.v * (y + dx * q + dy * c) + ch.n * off for dx, dy in ((-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2))]); X = s.X; s.X = (np.eye(3), np.zeros(3), 1.0); s.add(mat, P, np.tile(ch.n, (4, 1)), [(r[0], r[3]), (r[2], r[3]), (r[2], r[1]), (r[0], r[1])], [0, 1, 2, 0, 2, 3], (*np.broadcast_to(tint, 3), a), ch=ch, bake=False); s.X = X
+        if mat == 'neon': s.glowq.append((P, ch.n, s.neon['c'][name]))
+        return P
     # ---- atlante lightmap ----
     def pack(s, res):
         n = len(s.charts); W = A([c.w * c.d for c in s.charts]); H = A([c.h * c.d for c in s.charts]); pad = 2

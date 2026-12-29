@@ -95,6 +95,13 @@ uniform vec3 uCamo[3]; uniform sampler2D uCamoT; uniform float uCamoK;
 #ifdef GROUND
 varying vec2 vSplat; uniform sampler2D uSplat; uniform sampler2D uC2; uniform sampler2D uN2; uniform vec4 uGr; // scala2, bagnato, contrasto, parallasse
 #endif
+#ifdef NEONS
+uniform vec4 uNLp[6]; uniform vec4 uNLe[6]; uniform vec3 uNLc[6]; // insegne: centro+nx, semiasse+nz, colore
+#endif
+#ifdef ROOMS
+uniform sampler2D uRooms; uniform vec4 uRoom; // quota accese, intensità, seme, profondità
+float h21(vec2 p){p=fract(p*vec2(.1031,.1137)+.07);p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+#endif
 #ifdef MACRO
 uniform sampler2D uMacro; uniform vec4 uMac; // scala, intensità, sporco
 #endif
@@ -140,6 +147,8 @@ void main(){
   #ifdef VTINT
     #if defined(ATEST)||defined(DECAL)
       alb*=vTint.rgb;
+    #elif defined(TMASK)
+      alb*=mix(vec3(1.),vTint.rgb,clamp((tc.a-.62)*2.8,0.,1.));
     #else
       float tm=clamp((tc.a-.3)*1.43,0.,1.); vec3 r0=min(vec3(.12,.052,.022)*(1.-tm),alb); alb=r0+(alb-r0)*vTint.rgb;
     #endif
@@ -196,6 +205,15 @@ void main(){
   vec3 R=reflect(-V,N); float occ=clamp(lum(amb)*uEnvP.z,0.03,1.);
   vec3 er=textureLod(uEnv,R,rough*uEnvP.y).rgb*uEnvP.x; col+=er*envBRDF(f0,rough,nv)*occ;
   for(int i=0;i<2;i++){ if(uPLc[i].x+uPLc[i].z>0.){vec3 pl=uPLp[i].xyz-vWP;float d2=dot(pl,pl);float at=sq(clamp(1.-d2*uPLp[i].w,0.,1.))/(1.+d2*1.4);if(at>.0005){pl*=inversesqrt(d2);float n=max(0.,dot(N,pl))*.85+.15;vec3 h2=normalize(pl+V);col+=uPLc[i]*at*n*(dif+f0*specT(max(0.,dot(N,h2)),max(0.,dot(pl,h2)),max(rough,.2)));}}}
+  #ifdef NEONS
+    for(int i=0;i<6;i++){vec3 c0=uNLp[i].xyz-vWP,e0=uNLe[i].xyz;float fc=dot(vec2(uNLp[i].w,uNLe[i].w),-c0.xz);if(fc>0.){float a0=dot(R,e0);vec3 lv=c0+e0*clamp((dot(R,c0)*a0-dot(c0,e0))/max(dot(e0,e0)-a0*a0,.02),-1.,1.);float d2=dot(lv,lv),d1=sqrt(d2);lv/=d1;vec3 h2=normalize(lv+V);float r3=clamp(rough+.22/d1,.13,1.);col+=uNLc[i]*(specT(max(0.,dot(N,h2)),max(0.,dot(lv,h2)),r3)*f0*(1.+2.*wet)*max(0.,dot(N,lv))*min(1.,fc)/(1.+d2));}}
+  #endif
+  #ifdef ROOMS
+    vec2 rw=vUv*4.,r1=dFdx(rw),r2=dFdy(rw);
+    if(tc.a<.5){vec2 id=floor(rw);float sd=floor(vTint.g*255.+.5)*1.7+floor(vTint.r*255.+.5)*.9+uRoom.z,h3=h21(id+sd),h4=h21(id*1.7+sd+9.3);
+      if(h3<uRoom.x){vec3 tg=normalize(cross(vec3(0.,1.,0.),Ng));vec2 vt=vec2(dot(V,tg),-V.y)/max(dot(V,Ng),.22);vec2 q=clamp((rw-id-vt*uRoom.w-vec2(-.04,.12))/vec2(1.08,.82),.015,.985);
+        vec3 rc=textureGrad(uRooms,(vec2(floor(h4*4.),floor(fract(h4*13.7)*4.))+q)*.25,r1*.23,r2*.3).rgb;col+=rc*(uRoom.y*(.5+fract(h3*41.)))*(1.-.7*pow(1.-nv,3.));}}
+  #endif
   #ifdef VTINT
     col+=alb*uMat.w;
   #else

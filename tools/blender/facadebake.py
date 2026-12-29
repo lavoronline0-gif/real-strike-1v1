@@ -1,0 +1,30 @@
+# Facciate piane per gli edifici lontani: proietta i moduli 3D (kit CC0) in texture ripetibili 12x12 m (colore+occlusione, normali, ruvidità).
+import bpy, numpy as np, json, sys, math, os
+sys.path.insert(0, '/home/user/real-strike-1v1/tools'); import texpack as TP
+from PIL import Image
+U, FK = 'modular_urban_apartments_facade', 'modular_factory_facade'; b = lambda x, y, z: (x, -z, y); NPX = 1024; PLN = '/opt/build/veh/plaster_neutral.png'
+def neutral():  # intonaco reso neutro: il colore di ogni palazzo arriva dalla tinta sui vertici
+    src = json.loads(str(np.load(f'/opt/build/props/{U}.wall_standard_standard_01.npz')['mats']))[0]['c']; a = (np.asarray(Image.open(src).convert('RGB'), np.float32) / 255) ** 2.2; r = a / a.mean((0, 1)); l = r.mean(2, keepdims=True); r = l + (r - l) * .5; Image.fromarray((np.clip(r * .70, 0, 1) ** (1 / 2.2) * 255 + .5).astype(np.uint8)).save(PLN)
+def scene(cells, kit, cornice, tint=(1, 1, 1)):
+    bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.use_denoising = False; sc.render.resolution_x = sc.render.resolution_y = NPX; sc.view_settings.view_transform = 'Raw'; sc.render.image_settings.file_format = 'OPEN_EXR'; sc.render.image_settings.color_depth = '32'; sc.render.filter_size = 1.2; C = {}; sc.cycles.max_bounces = 0
+    def mat(m):
+        k = m['name'] + str(m['c'])
+        if k in C: return C[k]
+        q = bpy.data.materials.new(m['name']); q.use_nodes = True; nt = q.node_tree; nt.nodes.clear(); N = nt.nodes.new; out = N('ShaderNodeOutputMaterial'); em = N('ShaderNodeEmission'); nt.links.new(em.outputs[0], out.inputs[0]); I = lambda f, nc: (lambda n: (setattr(n, 'image', bpy.data.images.load(f, check_existing=True)), setattr(n.image.colorspace_settings, 'name', 'Non-Color' if nc else 'sRGB'), n)[-1])(N('ShaderNodeTexImage')); gl = 'glass' in m['name']
+        pl = 'plaster' in m['name']; c = I(PLN if pl else m['c'], 0); ao = N('ShaderNodeAmbientOcclusion'); ao.inputs['Distance'].default_value = .55; ao.samples = 8; nt.links.new(c.outputs[0], ao.inputs['Color']); nm = N('ShaderNodeNormalMap'); t = I(m['n'], 1); nt.links.new(t.outputs[0], nm.inputs[1]); vt = N('ShaderNodeVectorMath'); vt.operation = 'MULTIPLY_ADD'; vt.inputs[1].default_value = (.5, .5, .5); vt.inputs[2].default_value = (.5, .5, .5); nt.links.new(nm.outputs[0], vt.inputs[0]); rm = I(m['rm'], 1); sp = N('ShaderNodeSeparateColor'); nt.links.new(rm.outputs[0], sp.inputs[0]); cb = N('ShaderNodeCombineColor'); nt.links.new(sp.outputs[1], cb.inputs[0]); cb.inputs[1].default_value = 1. if pl else 0.; cb.inputs[2].default_value = 1. if gl else 0.
+        dk = N('ShaderNodeRGB'); dk.outputs[0].default_value = (.020, .026, .032, 1); q['o'] = 0; C[k] = (q, nt, em, dict(c=dk.outputs[0] if gl else ao.outputs[0], n=vt.outputs[0], r=cb.outputs[0])); return C[k]
+    def put(key, x, y):
+        z = np.load(f'/opt/build/props/{kit}.{key}.npz'); P, Nn, UV, I, M = (z[k] for k in ('P', 'N', 'UV', 'I', 'M')); ms = json.loads(str(z['mats'])); me = bpy.data.meshes.new(key); me.from_pydata([b(p[0] + x, p[1] + y, p[2]) for p in P.tolist()], [], I.tolist()); uv = me.uv_layers.new().data; L = np.array([l.vertex_index for l in me.loops]); uv.foreach_set('uv', np.column_stack([UV[L, 0], 1 - UV[L, 1]]).ravel()); me.polygons.foreach_set('use_smooth', [True] * len(me.polygons)); [me.materials.append(mat(m)[0]) for m in ms]; me.polygons.foreach_set('material_index', M.astype(np.int32)); me.normals_split_custom_set([b(*n) for n in Nn[L].tolist()]); o = bpy.data.objects.new(key, me); sc.collection.objects.link(o)
+    for f in range(-1, 5):
+        for i in range(-1, 5): w, g = cells[f % 4][i % 4]; put(w, (i + 1) * 3., f * 3.); g and put(g, (i + 1) * 3., f * 3.); cornice and put(cornice, (i + 1) * 3., f * 3.)
+    cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); cam.data.type = 'ORTHO'; cam.data.ortho_scale = 12; cam.location = b(6, 6, 8); cam.rotation_euler = (math.pi / 2, 0, 0); sc.collection.objects.link(cam); sc.camera = cam; return sc, C
+def bake(name, cells, kit, cornice):
+    sc, C = scene(cells, kit, cornice); R = {}
+    for ch, spp in (('c', 24), ('n', 6), ('r', 6)):
+        for q, nt, em, s in C.values(): nt.links.new(s[ch], em.inputs[0])
+        sc.cycles.samples = spp; sc.render.filepath = f'/opt/build/{name}_{ch}.exr'; bpy.ops.render.render(write_still=True); im = bpy.data.images.load(sc.render.filepath); im.colorspace_settings.name = 'Non-Color'; a = np.empty(NPX * NPX * 4, np.float32); im.pixels.foreach_get(a); R[ch] = a.reshape(NPX, NPX, 4)[::-1, :, :3].copy()
+    c = np.clip(R['c'], 0, 1); n = R['n'] * 2 - 1; pm = R['r'][..., 1]; g = R['r'][..., 2] > .5; al = [np.where(g, 0., .60 + .40 * pm)[..., None]]; ro = np.where(g, .10, R['r'][..., 0]); nx, ny = n[..., 0], n[..., 2]; nx[g] = ny[g] = 0; O = TP.OUT; Image.fromarray((np.dstack([c ** (1 / 2.2), *al]) * 255 + .5).astype(np.uint8)).save(O + f't_{name}_c.webp', quality=84, method=6, exact=True); Image.fromarray((np.dstack([np.clip(nx * .5 + .5, 0, 1), np.clip(ny * .5 + .5, 0, 1), TP.pack(ro, np.zeros_like(ro))]) * 255 + .5).astype(np.uint8)).save(O + f't_{name}_n.jpg', quality=86, subsampling=0, optimize=True); print('FACCIATA', name, c.mean((0, 1)).round(3), os.path.getsize(O + f't_{name}_c.webp') // 1024, 'KB', os.path.getsize(O + f't_{name}_n.jpg') // 1024, 'KB')
+w = lambda k: (f'wall_window_{k}', f'window_{k}'); S = ('wall_standard_standard_01', None)
+J = {'facA': ([[w('centered_large_01'), w('centered_double_01'), w('centered_double_01'), w('centered_large_01')]] * 4, U, 'cornice_standard_standard_01'), 'facB': ([[w('centered_small_01'), w('centered_large_02'), w('centered_small_01'), w('centered_double_02')], [w('centered_small_01'), w('centered_large_02'), w('centered_small_01'), w('centered_double_02')]] * 2, U, None), 'facC': ([[w('tall_large_01'), w('centered_large_01'), w('centered_large_01'), w('tall_large_01')]] * 4, FK, 'cornice03_standard_standard_01')}
+neutral()
+for k in sys.argv[1:] or J: bake(k, *J[k])

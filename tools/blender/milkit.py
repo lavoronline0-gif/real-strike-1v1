@@ -11,7 +11,7 @@ def grid(m, mat, o, u, v, X, Y, f, tint=1, ch=None, d=1.0, alpha=None, uvs=1.0, 
     if kind == 'lm' and ch is None: ch = m.chart(o, u, v, X[-1], Y[-1], d)
     m.add(mat, P.reshape(-1, 3), N.reshape(-1, 3), np.column_stack([(uvo[0] + gx.ravel()) / tile, (uvo[1] - gy.ravel()) / tile]), I, T, kind, ch if kind == 'lm' else None, bake=bake); return ch
 HU, HH = 1.07, 1.37
-def hesco(m, x, z, yaw, nx, nz=1, rows=1, y=0, tint=(.86, .74, .55), h=HH, col=True, faces='snewu', d=.62, mound=.05, surf='dirt'):
+def hesco(m, x, z, yaw, nx, nz=1, rows=1, y=0, tint=(.70, .57, .40), h=HH, col=True, faces='snewu', d=.62, mound=.05, surf='dirt'):
     """fila di gabbioni pieni di terra: nx lungo x locale, nz in profondità, rows piani"""
     r = m.rng; W, D, H = nx * HU, nz * HU, h * rows; K = r.uniform(.6, 1.35, (4, max(nx, nz) + 1, rows)); tt = r.uniform(.90, 1.08)
     def side(q, o, u, n):
@@ -23,7 +23,7 @@ def hesco(m, x, z, yaw, nx, nz=1, rows=1, y=0, tint=(.86, .74, .55), h=HH, col=T
         if 'u' in faces:
             ph = r.uniform(0, 6, 4); g = lambda a, b: -.03 + (mound + .035 * math.sin(a * 2.3 + ph[0]) * math.cos(b * 2.9 + ph[1]) + .03 * math.sin(a * 5.1 + ph[2]) * math.sin(b * 4.3 + ph[3])) * min(1, 6 * min(a, W - a) / HU, 6 * min(b, D - b) / HU); grid(m, 'dirt', (-W / 2, H, D / 2), (1, 0, 0), (0, 0, -1), np.linspace(0, W, nx * 3 + 1), np.linspace(0, D, nz * 3 + 1), g, (1.05, .98, .88), d=d)
         if col: m.col((0, H / 2, 0), (W, H, D), 0, surf)
-def bags(m, pts, rows, y=0, thick=1, tint=(1.0, .93, .80), col=True, taper=.0, seed=None, gap=()):
+def bags(m, pts, rows, y=0, thick=1, tint=(.80, .72, .60), col=True, taper=.0, seed=None, gap=()):
     """muretto di sacchi di sabbia lungo una spezzata; gap = [(s0, s1)] interruzioni in metri lungo il percorso"""
     r = m.rng; P = [A((p[0], 0, p[1]), float) for p in pts]; h = .114
     for a, b in zip(P, P[1:]):
@@ -33,7 +33,7 @@ def bags(m, pts, rows, y=0, thick=1, tint=(1.0, .93, .80), col=True, taper=.0, s
             for i in range(k):
                 s = e0 + (i + .5) * L / n + r.uniform(-.02, .02)
                 if any(g0 < s < g1 for g0, g1 in gap): continue
-                for t in range(thick): p = a + d * s + nn * ((t - (thick - 1) / 2) * .27 + r.uniform(-.015, .015) - taper * q); m.prop(f'bag{int(r.integers(3))}', p[0], y + q * h - (.012 if q == 0 else 0), p[2], yaw + r.uniform(-.09, .09) + (PI if r.random() < .5 else 0), 1.0, pitch=r.uniform(-.04, .04), tint=A(tint) * r.uniform(.84, 1.12))
+                for t in range(thick): p = a + d * s + nn * ((t - (thick - 1) / 2) * .27 + r.uniform(-.015, .015) - taper * q); m.prop(f'bag{"" if q == rows - 1 else "m"}{int(r.integers(3))}', p[0], y + q * h - (.012 if q == 0 else 0), p[2], yaw + r.uniform(-.09, .09) + (PI if r.random() < .5 else 0), 1.0, pitch=r.uniform(-.04, .04), tint=A(tint) * r.uniform(.84, 1.12))
         if col:
             S = [(0, L)] if not gap else []
             if gap:
@@ -121,7 +121,7 @@ def tower(m, x, z, yaw, h=3.4, s=1.55, tint=(.86, .80, .68)):
         wd((-s, .35, -s - .1), (s, h - .35, -s - .1), .05, .14); wd((s, .35, -s - .1), (-s, h - .35, -s - .1), .05, .14)
         for sz in (-1, 0, 1): wd((-s - .2, h - .2, sz * s), (s + .2, h - .2, sz * s), .12, .22)
         m.box('planks', (0, h - .08, 0), (2 * s + .4, .08, 2 * s + .4), 0, t, 'snewud', col=False, d=1.1); m.col((0, h - .1, 0), (2 * s + .4, .2, 2 * s + .4), 0, 'wood')
-        e = s + .02; bags(m, [(-e, e), (-e, -e)], 6, h, tint=(1, .93, .8)); bags(m, [(-e, -e), (e, -e)], 6, h); bags(m, [(e, -e), (e, e)], 6, h); bags(m, [(-e, e), (-.62, e)], 6, h); bags(m, [(.62 + .2, e), (e, e)], 6, h)
+        e = s + .02; bags(m, [(-e, e), (-e, -e)], 6, h, tint=(.80, .72, .60)); bags(m, [(-e, -e), (e, -e)], 6, h); bags(m, [(e, -e), (e, e)], 6, h); bags(m, [(-e, e), (-.62, e)], 6, h); bags(m, [(.62 + .2, e), (e, e)], 6, h)
         for sx in (-1, 1): wd((sx * (s + .02), h + 2.42, -s - .35), (sx * (s + .02), h + 2.62, s + .35), .08, .16)
         sl = math.hypot(2 * s + .9, .24); v = A([0, -.24 / sl, -(2 * s + .9) / sl]); o = A([-s - .35, h + 2.72, s + .45]); m.rect('corrold', o, (1, 0, 0), tuple(v), 2 * s + .7, sl, (.75, .70, .62), d=.8); nn = np.cross(A([1., 0, 0]), v); m.rect('corrold', o + A([2 * s + .7, 0, 0]) - nn * .03, (-1, 0, 0), tuple(v), 2 * s + .7, sl, (.6, .56, .5), d=.6); m.col((0, h + 2.62, 0), (2 * s + .7, .1, 2 * s + .9), 0, 'metal')
         stairs(m, 0, 0, s + .2 + h * 1.38, 0, 1.15, h, h * 1.38, 'planks', (.46, .40, .30))
@@ -145,7 +145,7 @@ def dish(m, x, y, z, yaw, r=.9, el=.6, tint=(.75, .72, .62)):
                 for i in range(k + 1):
                     for j in range(n + 1): q = r * i / k; a = 2 * PI * j / n; zz = -.22 * r * (i / k) ** 2 * 1.4; P.append((q * math.cos(a), q * math.sin(a), zz - .02 * sd * -1)); g = A([-.62 * i / k * math.cos(a), -.62 * i / k * math.sin(a), -1.]) * (1 if sd == 0 else -1); N.append(g / np.linalg.norm(g)); UV.append((P[-1][0] / 2, P[-1][1] / 2))
                 for i in range(k):
-                    for j in range(n): q = b + i * (n + 1) + j; I += [q, q + 1, q + n + 2, q, q + n + 2, q + n + 1] if sd else [q, q + n + 2, q + 1, q, q + n + 1, q + n + 2]
+                    for j in range(n): q = b + i * (n + 1) + j; I += [q, q + n + 2, q + 1, q, q + n + 1, q + n + 2] if sd else [q, q + 1, q + n + 2, q, q + n + 2, q + n + 1]
             m.add('paint', P, N, UV, I, tint); [m.bar('paint', (r * .8 * math.cos(a), r * .8 * math.sin(a), -.2 * r), (0, 0, -.75 * r), .02, None, A(tint) * .6, ends=False) for a in (PI / 2, PI * 7 / 6, -PI / 6)]; m.cyl('paint', (0, 0, -.82 * r), .06, .14, 8, axis='z', tint=A(tint) * .5, caps='ud')
 def mast(m, x, y, z, h, w=.42, tint=(.55, .10, .06), guys=4, gr=5.0):
     """traliccio radio triangolare con tiranti"""
@@ -154,3 +154,12 @@ def mast(m, x, y, z, h, w=.42, tint=(.55, .10, .06), guys=4, gr=5.0):
     for i in range(k):
         for j in range(3): a, b = V[j], V[(j + 1) % 3]; c = i * h / k; m.bar('paint', o + a + A([0, c, 0]), o + b + A([0, c + h / k, 0]), .02, None, (.7, .7, .68) if (i // 3) % 2 else tint, ends=False, seg=9)
     m.tube('paint', [o + A([0, h, 0]), o + A([0, h + 2.2, 0])], .02, 5, (.6, .6, .6)); [m.tube('dark', [o + A([0, h * f, 0]), (x + gr * math.cos(q), y + .05, z + gr * math.sin(q))], .009, 3, (.4, .4, .4), sub=99) for f in (.55, .97) for q in np.arange(guys) * 2 * PI / guys + .4]; m.ccol((x, y + h / 2, z), .2, h, 'metal')
+def drift(m, a, b, w=1.1, h=.22, og=(28, 21), tile=3.5, y=0, mat='sand', ends=True):
+    """cumulo di sabbia portata dal vento contro una parete da a a b (x,z): il lato aperto è a destra di a->b; UV continue col terreno"""
+    a, b = A(a, float), A(b, float); e = b - a; L = float(np.hypot(*e)); e /= L; n = A([-e[1], e[0]]); r = m.rng; k = max(2, int(L / .7)); ph = r.uniform(0, 6, 4); V, N, UV, T, I = [], [], [], [], []; S = np.linspace(0, L, k + 1); fall = (0, .28, .62, 1.0); prof = (1, .62, .20, -.03)
+    H = lambda s: h * (.55 + .45 * math.sin(s * 1.1 + ph[0]) * math.sin(s * .47 + ph[1]) + .12 * math.sin(s * 3.1 + ph[2])) * (min(1, s / .5, (L - s) / .5) if ends else 1); WW = lambda s: w * (.70 + .30 * math.sin(s * .8 + ph[3])) * (.35 + .65 * (min(1, s / .6, (L - s) / .6) if ends else 1))
+    for s in S:
+        for f, q in zip(fall, prof): p = a + e * s + n * f * WW(s); hh = max(H(s), .004); V.append((p[0], y + q * hh, p[1])); sl = hh / WW(s) * 1.2 * (1 if f < .9 else .3); g = A([n[0] * sl, 1, n[1] * sl]); N.append(g / np.linalg.norm(g)); UV.append(((p[0] + og[0]) / tile, (p[1] - og[1]) / tile)); T.append((1.02, 1.0, .98, 1))
+    for i in range(k):
+        for j in range(3): q = i * 4 + j; I += [q, q + 1, q + 5, q, q + 5, q + 4]
+    f = np.cross(A(V[1]) - A(V[0]), A(V[5]) - A(V[0])); I = I if f[1] > 0 else [I[i + d] for i in range(0, len(I), 3) for d in (0, 2, 1)]; m.add(mat, V, N, UV, I, T, 'vl')

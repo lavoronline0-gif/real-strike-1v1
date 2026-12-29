@@ -27,6 +27,7 @@ def bmat(s, name):
     mx.inputs[1].default_value = [float(x) for x in np.clip(av, .015, .85)]; nt.links.new(at.outputs['Color'], mx.inputs[0]); nt.links.new(mx.outputs[0], d.inputs[0]); out = d
     if tr: t = nt.nodes.new('ShaderNodeBsdfTransparent'); k = nt.nodes.new('ShaderNodeMixShader'); k.inputs[0].default_value = tr; nt.links.new(d.outputs[0], k.inputs[1]); nt.links.new(t.outputs[0], k.inputs[2]); out = k
     nt.links.new(out.outputs[0], o.inputs[0])
+    if name[0] != '@' and s.mats[name]['o'].get('emit') or name == 'panes': e = nt.nodes.new('ShaderNodeEmission'); ad = nt.nodes.new('ShaderNodeAddShader'); nt.links.new(mx.outputs[0], e.inputs[0]); nt.links.new(out.outputs[0], ad.inputs[0]); nt.links.new(e.outputs[0], ad.inputs[1]); e.inputs[1].default_value = 0; s._emn = getattr(s, '_emn', []) + [(e, s.mats[name]['o'].get('emit', 0) if name != 'panes' else 0)]; out = ad
     if s._img: im = nt.nodes.new('ShaderNodeTexImage'); im.image = s._img; nt.nodes.active = im; im.select = True
     s._bm[name] = m; return m
 def bobj(s, name, parts, uv=False):
@@ -79,9 +80,14 @@ def bake(s, res=2048, spp=(96, 64, 48), vspp=(128, 96), probes=(2.0, (.9, 2.5, 4
     for (m, g), o in zip(s.bk['vl'], voff): g['A'] = a[o:o + len(g['P'])]
     light(s, True, True); _bake(s, [pb], {'INDIRECT'}, vspp[0], True); p = rv(pb); light(s, False, True); _bake(s, [pb], {'DIRECT'}, vspp[1], True); p += rv(pb); p = p.reshape(len(hs), nz, nx, 6, 4, 3).mean(4); ins = p.max((-1, -2)) < np.median(p) * .05
     if ins.any(): q = edt(ins, return_distances=False, return_indices=True, sampling=(1.2, 1, 1)); p = p[q[0], q[1], q[2]]
-    s.PB = dict(o=[ox, oz], st=st, n=[nx, nz, len(hs)], h=list(hs), a=p); log('sonde', p.shape, 'interne', round(float(ins.mean()), 2)); s.scale = float(np.percentile(amb.max(-1)[cov], 99.7)); s.ENV = []; sc = bpy.context.scene; light(s, True, True)
+    s.PB = dict(o=[ox, oz], st=st, n=[nx, nz, len(hs)], h=list(hs), a=p); log('sonde', p.shape, 'interne', round(float(ins.mean()), 2)); s.scale = float(np.percentile(amb.max(-1)[cov], 99.7)); s.ENV = []; sc = bpy.context.scene; light(s, True, True); neonpano(s)
     for o in envs: s.ENV.append(pano(s, o))
     log('ambiente')
+def neonpano(s):
+    """solo per i riflessi: insegne e superfici luminose emettono"""
+    [e.inputs[1].__setattr__('default_value', float(k)) for e, k in getattr(s, '_emn', [])]
+    for i, (P, n, c) in enumerate(getattr(s, 'glowq', [])):
+        me = bpy.data.meshes.new('ng'); me.from_pydata(tob(P + n * .03), [], [(0, 1, 2, 3)]); mt = bpy.data.materials.new('ng'); mt.use_nodes = True; nt = mt.node_tree; nt.nodes.clear(); o = nt.nodes.new('ShaderNodeOutputMaterial'); e = nt.nodes.new('ShaderNodeEmission'); e.inputs[0].default_value = (*[float(x) for x in c], 1); e.inputs[1].default_value = 3.0; nt.links.new(e.outputs[0], o.inputs[0]); me.materials.append(mt); ob = bpy.data.objects.new('ng', me); bpy.context.scene.collection.objects.link(ob)
 def pano(s, o, w=512, spp=48, fn='/tmp/claude-0/s/940347607660/scratchpad/pano.hdr'):
     sc = bpy.context.scene; c = bpy.data.cameras.new('c'); c.type = 'PANO'; c.panorama_type = 'EQUIRECTANGULAR'; ob = bpy.data.objects.new('c', c); sc.collection.objects.link(ob); ob.location = (o[0], -o[2], o[1]); ob.rotation_euler = (math.pi / 2, 0, -math.pi / 2); sc.camera = ob; sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = w, w // 2, 100; sc.cycles.samples = spp; sc.cycles.use_denoising = False; sc.render.image_settings.file_format = 'HDR'; sc.render.filepath = fn; bpy.ops.render.render(write_still=True); im = bpy.data.images.load(fn, check_existing=False); a = np.empty(w * (w // 2) * 4, np.float32); im.pixels.foreach_get(a); a = a.reshape(w // 2, w, 4)[::-1, :, :3].copy(); bpy.data.images.remove(im); return oidn(a, b'RT')
 def pages(s, out, size=2048):
@@ -96,7 +102,7 @@ def pages(s, out, size=2048):
                 for g in gs:
                     t = g['UV'][g['I']]; fl = np.floor(t.min(1) + .035).astype(int)
                     if fl.any(): key = np.column_stack([g['I'].ravel(), np.repeat(fl, 3, 0)]); q, inv = np.unique(key, axis=0, return_inverse=True); v = q[:, 0]; g['UV'] = g['UV'][v] - q[:, 1:]; g['I'] = inv.reshape(-1, 3).astype(np.int32); [g.__setitem__(z, g[z][v]) for z in ('P', 'N', 'T', 'A') if z in g]
-    pg = {'O': [], 'A': []}
+    pg = {'O': [], 'A': [], 'T': []}
     for m in sorted((m for m, ok in use.items() if ok), key=lambda m: -s.tiles[m][1]):
         c = s.tiles[m][1] // 256; n = size // 256; done = False
         for occ, items in pg[m[1]] + [(np.zeros((n, n), bool), [])]:
@@ -110,14 +116,14 @@ def pages(s, out, size=2048):
         if mt['rm'] and '_rough' in os.path.basename(mt['rm']) and '_ao' not in mt['rm']: rm = np.dstack([np.ones((n, n)), rm[..., 1], np.full((n, n), mt['metal'])])
         c = c.copy(); c[..., :3] *= (.45 + .55 * rm[..., :1]); return c, np.dstack([nr[..., :2], TP.pack(rm[..., 1], rm[..., 2])])
     s.pm = {}; h = 0
-    for kind in 'OA':
+    for kind in 'OAT':
         for i, (occ, items) in enumerate(pg[kind]):
-            H = size if occ[size // 512:].any() else size // 2; C, Nn = np.zeros((H, size, 4), np.float32), np.ones((H, size, 3), np.float32) * .5; nm = f"{'p' if kind == 'O' else 'a'}{i}"
+            H = size if occ[size // 512:].any() else size // 2; C, Nn = np.zeros((H, size, 4), np.float32), np.ones((H, size, 3), np.float32) * .5; nm = f"{'a' if kind == 'A' else 't' if kind == 'T' else 'p'}{i}"
             for m, x, y, w in items: g = 4; c, nr = load(s.tiles[m][0], w - 2 * g); pd = lambda a: np.pad(a, ((g, g), (g, g), (0, 0)), 'edge'); C[y:y + w, x:x + w], Nn[y:y + w, x:x + w] = pd(c), pd(nr); s.where[m] = (nm, (x + g) / size, (y + g) / H, (w - 2 * g) / size, (w - 2 * g) / H)
-            im = Image.fromarray((np.clip(C, 0, 1) * 255 + .5).astype(np.uint8), 'RGBA'); (im if kind == 'A' else im.convert('RGB')).save(f'{out}{nm}_c.webp', quality=82, method=5, exact=True); Image.fromarray((np.clip(Nn, 0, 1) * 255 + .5).astype(np.uint8)).save(f'{out}{nm}_n.jpg', quality=84, subsampling=0, optimize=True); s.pm[nm] = kind; log('atlante', nm, len(items), f'{size}x{H}')
-    for j, m in enumerate(sorted(m for m, ok in use.items() if not ok)): n = min(1024, s.tiles[m][1]); c, nr = load(s.tiles[m][0], n); nm = f's{j}'; Image.fromarray((np.clip(c, 0, 1) * 255).astype(np.uint8), 'RGBA').convert('RGBA' if m[1] == 'A' else 'RGB').save(f'{out}{nm}_c.webp', quality=82, method=5, exact=True); Image.fromarray((np.clip(nr, 0, 1) * 255).astype(np.uint8)).save(f'{out}{nm}_n.jpg', quality=84, subsampling=0); s.where[m] = (nm, 0, 0, 1, 1); s.pm[nm] = m[1]
+            im = Image.fromarray((np.clip(C, 0, 1) * 255 + .5).astype(np.uint8), 'RGBA'); (im.convert('RGB') if kind == 'O' else im).save(f'{out}{nm}_c.webp', quality=82, method=5, exact=True); Image.fromarray((np.clip(Nn, 0, 1) * 255 + .5).astype(np.uint8)).save(f'{out}{nm}_n.jpg', quality=84, subsampling=0, optimize=True); s.pm[nm] = kind; log('atlante', nm, len(items), f'{size}x{H}')
+    for j, m in enumerate(sorted(m for m, ok in use.items() if not ok)): n = min(1024, s.tiles[m][1]); c, nr = load(s.tiles[m][0], n); nm = f's{j}'; Image.fromarray((np.clip(c, 0, 1) * 255).astype(np.uint8), 'RGBA').convert('RGB' if m[1] == 'O' else 'RGBA').save(f'{out}{nm}_c.webp', quality=82, method=5, exact=True); Image.fromarray((np.clip(nr, 0, 1) * 255).astype(np.uint8)).save(f'{out}{nm}_n.jpg', quality=84, subsampling=0); s.where[m] = (nm, 0, 0, 1, 1); s.pm[nm] = m[1]
 def export(s, cell=26):
-    out = f'{ROOT}client/static/maps/{s.id}/'; os.makedirs(out, exist_ok=True); [os.remove(f) for f in glob.glob(out + '[pas][0-9]*_[cn].*')]; pages(s, out); sg = lambda a: np.sqrt(np.clip(a / s.scale, 0, 1)); fin = {}
+    out = f'{ROOT}client/static/maps/{s.id}/'; os.makedirs(out, exist_ok=True); [os.remove(f) for f in glob.glob(out + '[past][0-9]*_[cn].*')]; pages(s, out); sg = lambda a: np.sqrt(np.clip(a / s.scale, 0, 1)); fin = {}
     for (m, k), gs in s.groups.items():
         for g in gs:
             n = m; uv = g['UV']
@@ -139,7 +145,7 @@ def export(s, cell=26):
     el = float(np.mean([lum for lum in (s.LM @ A([.2126, .7152, .0722])).ravel()[::997]])); mats = {}
     for n in {q['m'] for q in ms}:
         if n in s.mats: q = s.mats[n]; mats[n] = dict(tex=q['tex'] or '', **{k: v for k, v in q['o'].items() if k not in ('rnd', 'trans')})
-        else: mats[n] = dict(tex=f'maps/{s.id}/{n}', **({'atest': .45, 'double': 1, 'transl': .35} if s.pm[n] == 'A' else {}))
+        else: mats[n] = dict(tex=f'maps/{s.id}/{n}', **({'atest': .45, 'double': 1, 'transl': .35} if s.pm[n] == 'A' else {'mask': 1} if s.pm[n] == 'T' else {}))
     if getattr(s, 'splat', None) is not None: Image.fromarray(s.splat).save(out + 'splat.webp', quality=88, method=5)
     js = dict(id=s.id, name=s.name, bounds=s.bounds, sun=dict(d=[round(float(x), 5) for x in s.sund], c=[float(x) for x in s.sunc]), scale=round(s.scale, 4), mean=round(el, 4), sky=dict(k=round(sk, 3), hz=-hz, rot=round(s.skyrot, 5)), env=len(s.ENV), envpos=getattr(s, 'envpos', []), splat=getattr(s, 'splatr', None), probes=dict(o=s.PB['o'], st=s.PB['st'], n=s.PB['n'], h=s.PB['h'], at=pb), mats=mats, meshes=ms, glows=s.glows, shafts=s.shafts, lm=s.res, **s.meta); json.dump(js, open(out + 'map.json', 'w'), separators=(',', ':'), default=float)
     json.dump(dict(id=s.id, name=s.name, bounds=s.bounds, killY=s.killY, navMax=s.meta.get('navMax', 5), navTop=s.meta.get('navTop', 9), spawns=s.spawns, ents=s.ents, colliders=s.cols), open(f'{ROOT}client/static/maps/{s.id}.col.json', 'w'), separators=(',', ':'), default=float); import shutil; s.id != 'lobby' and shutil.copy(f'{ROOT}client/static/maps/{s.id}.col.json', f'{ROOT}shared/maps/{s.id}.json'); log('ESPORTATA', s.id, 'tri', tt, 'vert', vv, 'mesh', len(ms), 'collisori', len(s.cols), 'scala', round(s.scale, 2), 'media', round(el, 3), 'vbad', round(s.vbad, 3), 'KB', {f: os.path.getsize(out + f) // 1024 for f in sorted(os.listdir(out))})
