@@ -199,6 +199,9 @@ void main(){
   #ifdef AOTEX
     amb*=AOTEX;
   #endif
+  #ifdef VIEWMODEL
+    amb=mix(vec3(lum(amb)),amb,.58); // l'arma resta metallo brunito anche negli interni molto caldi
+  #endif
   vec3 f0=mix(vec3(.04),alb,met), dif=alb*(1.-met*.96); vec3 L=uSunDir,H=normalize(L+V);
   vec3 sl=uSunCol*sun; vec3 col=dif*(amb+sl);
   #ifdef TRANSL
@@ -206,7 +209,11 @@ void main(){
   #endif
   col+=f0*specT(max(0.,dot(N,H)),max(0.,dot(L,H)),rough)*sl;
   vec3 R=reflect(-V,N); float occ=clamp(lum(amb)*uEnvP.z,0.03,1.);
-  vec3 er=textureLod(uEnv,R,rough*uEnvP.y).rgb*uEnvP.x; col+=er*envBRDF(f0,rough,nv)*occ;
+  vec3 er=textureLod(uEnv,R,rough*uEnvP.y).rgb*uEnvP.x;
+  #ifdef VIEWMODEL
+    er=mix(vec3(lum(er)),er,.42);
+  #endif
+  col+=er*envBRDF(f0,rough,nv)*occ;
   for(int i=0;i<2;i++){ if(uPLc[i].x+uPLc[i].z>0.){vec3 pl=uPLp[i].xyz-vWP;float d2=dot(pl,pl);float at=sq(clamp(1.-d2*uPLp[i].w,0.,1.))/(1.+d2*1.4);if(at>.0005){pl*=inversesqrt(d2);float n=max(0.,dot(N,pl))*.85+.15;vec3 h2=normalize(pl+V);col+=uPLc[i]*at*n*(dif+f0*specT(max(0.,dot(N,h2)),max(0.,dot(pl,h2)),max(rough,.2)));}}}
   #ifdef NEONS
     for(int i=0;i<6;i++){vec3 c0=uNLp[i].xyz-vWP,e0=uNLe[i].xyz;float fc=dot(vec2(uNLp[i].w,uNLe[i].w),-c0.xz);if(fc>0.){float a0=dot(R,e0);vec3 lv=c0+e0*clamp((dot(R,c0)*a0-dot(c0,e0))/max(dot(e0,e0)-a0*a0,.02),-1.,1.);float d2=dot(lv,lv),d1=sqrt(d2);lv/=d1;vec3 h2=normalize(lv+V);float r3=clamp(rough+.22/d1,.13,1.);col+=uNLc[i]*(specT(max(0.,dot(N,h2)),max(0.,dot(lv,h2)),r3)*f0*(1.+2.*wet)*max(0.,dot(N,lv))*min(1.,fc)/(1.+d2));}}
@@ -221,7 +228,8 @@ void main(){
         vec3 cc=mix(vec3(.62,.54,.42),mix(vec3(.42,.16,.10),vec3(.28,.36,.42),step(.5,h5.y)),step(.45,h5.x))*(.32+.16*sin(cx*120.+q0.y*2.));rc=mix(rc,cc*vec3(1.,.80,.56),cu);rc=mix(rc,vec3(.50,.42,.30)*(.42+.26*step(.45,fract(q0.y*34.))),bl);
         rc*=mix(vec3(1.12,.86,.60),vec3(.80,.92,1.),step(.90,h5.x));col+=rc*(uRoom.y*(.55+.8*h5.y))*(1.-.6*pow(1.-nv,4.));}}
   #endif
-  #ifdef VTINT
+  #if defined(GLASS)
+  #elif defined(VTINT)
     col+=alb*uMat.w;
   #else
     col+=tc.rgb*uMat.w;
@@ -238,7 +246,7 @@ void main(){
   #ifdef DECAL
     gl_FragColor=outc(col,tc.a*vTint.a);
   #elif defined(GLASS)
-    float fr=.04+.96*pow(1.-nv,5.); gl_FragColor=outc(col*uMat.z+er*max(fr,.08),clamp(max(fr*1.4,GLASS),0.,1.));
+    float fr=.04+.96*pow(1.-nv,5.); gl_FragColor=outc(col*max(uMat.z,uMat.w)+er*max(fr,.08),clamp(max(fr*1.4,max(GLASS,uMat.w)),0.,1.)); // uMat.w: vetro in frantumi, piu' opaco
   #else
     gl_FragColor=outc(col,1.);
   #endif

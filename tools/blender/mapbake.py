@@ -15,6 +15,16 @@ def oidn(img, name=b'RT'):
         if e == 0 and np.isfinite(o).all() and o.max() > 0: _oidn['used'] = nm; return o
         log('oidn', nm, e, msg.value)
     return a
+def pushpull(a, w):
+    """riempie i buchi (w=0) sfumando dai vicini, a piramide; a e' gia' moltiplicato per w"""
+    if min(w.shape) <= 2: return a / np.maximum(w, 1e-6)[..., None]
+    from scipy.ndimage import zoom
+    q = lambda x: x[0::2, 0::2] + x[1::2, 0::2] + x[0::2, 1::2] + x[1::2, 1::2]; a2, w2 = q(a), q(w); k = 1 / np.maximum(w2, 1); c = pushpull(a2 * k[..., None], np.minimum(w2, 1)); return a + np.dstack([zoom(c[..., i], 2, order=1, grid_mode=True, mode='nearest') for i in range(3)]) * (1 - w)[..., None]
+def ripulisci(ind, dr):
+    """luce indiretta + cielo -> mappa senza rumore. I texel neri (sepolti dentro altri oggetti) si riempiono sfumando, non col vicino: altrimenti il filtro scambia le schegge per dettagli"""
+    from scipy.ndimage import distance_transform_edt as edt, gaussian_filter as G, median_filter as MF
+    geo = ind[..., 3] > .5; tot = ind[..., :3] + dr[..., :3]; L = tot.max(-1); cov = geo & (L > np.median(L[geo]) * .012); w = cov & (G(cov.astype(np.float32), 2.0) > .35); f = pushpull(tot * w[..., None], w.astype(np.float32)); l = f.mean(-1); md = MF(l, 5); f = f * np.minimum(1, (md * 4 + 1e-5) / np.maximum(l, 1e-6))[..., None]
+    loc = (G(f.mean(-1), 12) + 1e-5)[..., None]; r = oidn((f / loc).astype(np.float32)); r = oidn(r); amb = np.maximum(r * loc, 0).astype(np.float32); ix = edt(~geo, return_distances=False, return_indices=True); amb = amb[ix[0], ix[1]]; jx = edt(~cov, return_distances=False, return_indices=True); return amb, cov, lambda a: a[jx[0], jx[1]]
 tob = lambda P: np.column_stack([P[:, 0], -P[:, 2], P[:, 1]])
 def _avg(mt):
     if not mt['c']: return np.array(mt['col'])
@@ -74,8 +84,7 @@ def bake(s, res=2048, spp=(96, 64, 48), vspp=(128, 96), probes=(2.0, (.9, 2.5, 4
         light(s, sun, amb); _bake(s, [ob], {flt}, n, vert); r = get(); np.save(f + '.tmp.npy', r); os.replace(f + '.tmp.npy', f); log(name); return r
     ind = ck('indiretta', True, True, lm, 'INDIRECT', spp[0], False, rimg); dr = ck('cielo', False, True, lm, 'DIRECT', spp[1], False, rimg); sn = ck('sole', True, False, lm, 'DIRECT', spp[2], False, rimg)
     from scipy.ndimage import distance_transform_edt as edt
-    cov = np.zeros((res, res), bool); tot = ind[..., :3] + dr[..., :3]; cov = (ind[..., 3] > .5) & (tot.max(-1) > np.median(tot[ind[..., 3] > .5]) * .012); ix = edt(~cov, return_distances=False, return_indices=True); fill = lambda a: a[ix[0], ix[1]]
-    amb = oidn(fill(tot)); amb = fill(np.where(cov[..., None], amb, 0)); sl = oidn(fill(np.repeat(sn[..., :1], 3, -1))); vis = np.zeros((res, res), np.float32); mx = float(s.sunc[0])
+    amb, cov, fill = ripulisci(ind, dr); sl = oidn(fill(np.repeat(sn[..., :1], 3, -1))); vis = np.zeros((res, res), np.float32); mx = float(s.sunc[0])
     for c in s.charts:
         nl = float(c.n @ s.sund); x, y, w, h = c.r[:4]
         if nl > .03: vis[y:y + h, x:x + w] = np.clip(sl[y:y + h, x:x + w, 0] / (mx * nl), 0, 1)
