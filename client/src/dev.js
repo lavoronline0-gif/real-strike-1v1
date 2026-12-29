@@ -23,3 +23,6 @@ D.cast = (s, i = 0) => { g.casters[i] = { on: true, pos: s.root.position, meshes
 import { Level } from './gfx/level.js';
 D.level = async (id) => { if (D.lv) D.lv.dispose(); const l = D.lv = new Level(g, a); D.bg && (g.scene.background = null); await l.load(id); return l; };
 D.eye = (x, y, z, yaw = 0, pitch = 0, fovh = 88) => { g.cam.position.set(x, y, z); g.cam.rotation.set(pitch, yaw, 0, 'YXZ'); g.cam.fov = 2 * Math.atan(Math.tan(fovh * Math.PI / 360) / g.cam.aspect) * 180 / Math.PI; g.cam.updateMatrixWorld(true); };
+import { FX } from './gfx/fx.js'; import { Ents } from './gfx/ents.js'; import { World } from '../../shared/collision.js';
+D.full = async (id) => { const l = await D.level(id); D.world = new World(l.col); if (!D.fx) { D.fx = new FX(g, a); await D.fx.init(); D.en = new Ents(g, a); await D.en.init(); } D.fx.setLevel(l, D.world); D.en.build(l, l.col, D.world); return l; };
+D.step = (t, dt = 1 / 60) => { for (let i = 0; i < t / dt; i++) { g.U.uTime.value += dt; D.fx.update(dt, g.cam); D.en.update(dt); } };

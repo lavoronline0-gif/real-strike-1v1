@@ -138,7 +138,14 @@ void main(){
     vec3 mc=texture2D(uMacro,vWP.xz*uMac.x+vWP.yy*uMac.x*.73).rgb; alb*=1.+(mc.r-.5)*uMac.y;
   #endif
   #ifdef VTINT
-    alb*=mix(vec3(1.),vTint.rgb,clamp((tc.a-.3)*1.43,0.,1.)); alb*=mix(vec3(.34,.30,.26),vec3(1.),vTint.a);
+    #if defined(ATEST)||defined(DECAL)
+      alb*=vTint.rgb;
+    #else
+      float tm=clamp((tc.a-.3)*1.43,0.,1.); vec3 r0=min(vec3(.12,.052,.022)*(1.-tm),alb); alb=r0+(alb-r0)*vTint.rgb;
+    #endif
+    #ifndef DECAL
+      alb*=mix(vec3(.34,.30,.26),vec3(1.),vTint.a);
+    #endif
   #endif
   #ifdef CAMO
     float cl=texture2D(uCamoT,vUv).r; float g=lum(tc.rgb); vec3 cp=mix(uCamo[0],uCamo[1],smoothstep(.10,.24,g)); cp=mix(cp,uCamo[2],smoothstep(.22,.42,g)); alb=mix(alb,cp*(.35+g*2.2),cl*uCamoK);
@@ -189,7 +196,11 @@ void main(){
   vec3 R=reflect(-V,N); float occ=clamp(lum(amb)*uEnvP.z,0.03,1.);
   vec3 er=textureLod(uEnv,R,rough*uEnvP.y).rgb*uEnvP.x; col+=er*envBRDF(f0,rough,nv)*occ;
   for(int i=0;i<2;i++){ if(uPLc[i].x+uPLc[i].z>0.){vec3 pl=uPLp[i].xyz-vWP;float d2=dot(pl,pl);float at=sq(clamp(1.-d2*uPLp[i].w,0.,1.))/(1.+d2*1.4);if(at>.0005){pl*=inversesqrt(d2);float n=max(0.,dot(N,pl))*.85+.15;vec3 h2=normalize(pl+V);col+=uPLc[i]*at*n*(dif+f0*specT(max(0.,dot(N,h2)),max(0.,dot(pl,h2)),max(rough,.2)));}}}
-  col+=tc.rgb*uMat.w;
+  #ifdef VTINT
+    col+=alb*uMat.w;
+  #else
+    col+=tc.rgb*uMat.w;
+  #endif
   #ifdef RIM
     col+=RIM*pow(1.-nv,3.)*uEnvP.x*.5;
   #endif

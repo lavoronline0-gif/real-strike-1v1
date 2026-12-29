@@ -18,6 +18,8 @@
     "ws": "^8.23.4"
   },
   "devDependencies": {
+    "@fontsource/barlow-condensed": "^6.0.1",
+    "@fontsource/black-ops-one": "^6.0.1",
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
     "@gltf-transform/functions": "^4.5.1",

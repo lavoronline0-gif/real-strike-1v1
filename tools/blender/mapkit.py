@@ -15,7 +15,7 @@ def container(m, x, y, z, yaw, col, logo=None, code=0, opened=False, lt=1, leave
         sides = [('S', (-hl, 0, hw), (1, 0, 0), L), ('N', (hl, 0, -hw), (-1, 0, 0), L)] + ([] if opened else [('E', (hl, 0, hw), (0, 0, -1), W), ('W', (-hl, 0, -hw), (0, 0, 1), W)]); C = {}
         for nm, o, u, w in sides:
             o, u = A(o, float), A(u, float); v = A([0, 1., 0]); n = np.cross(u, v); c = C[nm] = m.rect('paint', o, u, v, w, H, t, d=d, show=False); R = lambda a, b, ww, hh, dd, tt, dirt=0: m.rect('paint', o + u * a + v * b - n * dd, u, v, ww, hh, tt, ch=c, bake=False, grime=dirt, uvo=(m.rng.random() * 2, 0))
-            R(0, 0, w, .15, 0, t * .9, .35); R(0, H - .09, w, .09, 0, t); R(0, 0, .13, H, -.002, t, .3); R(w - .13, 0, .13, H, -.002, t, .3); m.rect('paint', o + u * .13 + v * .15, u, -n, w - .26, .06, t * .8, ch=c, bake=False)
+            R(0, 0, w, .15, 0, t * .9, .35); R(0, H - .09, w, .09, 0, t); R(0, 0, .13, H, -.002, t, .3); R(w - .13, 0, .13, H, -.002, t, .3); m.rect('paint', o + u * .13 + v * .15, u, -n, w - .26, .06, t * .8, ch=c, bake=False); m.rect('paint', o + u * .13 + v * (H - .09) - n * .075, u, n, w - .26, .075, t * .6, ch=c, bake=False); m.rect('paint', o + u * .13 + v * .15 - n * .075, v, n, H - .24, .075, t * .75, ch=c, bake=False); m.rect('paint', o + u * (w - .13) + v * .15 - n * .075, n, v, .075, H - .24, t * .75, ch=c, bake=False)
             if nm != 'E': corr(m, 'paint', c, o + u * .13 + v * .15 - n * .016, u, v, w - .26, H - .24, tint=t, dirt=dirty)
             else:  # portellone: due ante, aste, maniglie
                 R(.13, .15, w - .26, H - .24, .07, (.02, .02, .02))

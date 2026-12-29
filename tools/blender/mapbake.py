@@ -1,12 +1,12 @@
 # Eseguito da maplib.py: cottura della luce (Cycles + OIDN), atlanti degli oggetti, esportazione binaria.
 _oidn = {}
-def oidn(img, name=b'RTLightmap'):
+def oidn(img, name=b'RT'):
     if not _oidn:
         L = ctypes.CDLL(sorted(glob.glob(sys.prefix + '/lib/python*/site-packages/bpy/lib/libOpenImageDenoise.so*'))[0]); V = ctypes.c_void_p; Z = ctypes.c_size_t
         L.oidnNewDevice.restype = V; L.oidnNewDevice.argtypes = [ctypes.c_int]; L.oidnCommitDevice.argtypes = [V]; L.oidnNewFilter.restype = V; L.oidnNewFilter.argtypes = [V, ctypes.c_char_p]; L.oidnSetSharedFilterImage.argtypes = [V, ctypes.c_char_p, V, ctypes.c_int, Z, Z, Z, Z, Z]; L.oidnSetFilterBool.argtypes = [V, ctypes.c_char_p, ctypes.c_bool]; L.oidnCommitFilter.argtypes = [V]; L.oidnExecuteFilter.argtypes = [V]; L.oidnGetDeviceError.argtypes = [V, V]; L.oidnGetDeviceError.restype = ctypes.c_int; L.oidnReleaseFilter.argtypes = [V]
         d = L.oidnNewDevice(1); L.oidnCommitDevice(d); _oidn.update(L=L, d=d)
     L, d = _oidn['L'], _oidn['d']; a = np.ascontiguousarray(img, np.float32); o = np.zeros_like(a); h, w = a.shape[:2]
-    for nm in (name, b'RT'):
+    for nm in (name,):
         F = L.oidnNewFilter(d, nm)
         if not F: L.oidnGetDeviceError(d, None); continue
         L.oidnSetSharedFilterImage(F, b'color', a.ctypes.data, 3, w, h, 0, 0, 0); L.oidnSetSharedFilterImage(F, b'output', o.ctypes.data, 3, w, h, 0, 0, 0)

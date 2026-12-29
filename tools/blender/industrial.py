@@ -3,7 +3,7 @@ from mapkit import *
 Q = 'q' in sys.argv[1:]; m = Map('industrial', 'Deposito 47', [-28, -21, 28, 21], 47); m.dec = json.load(open('/opt/build/maps/industrial_dec.json')); R = m.rng; PI = math.pi
 m.mat('asph', 'tex/t_asphalt', 3.0, (.085, .085, .09), 'asphalt', ground=dict(t='tex/t_concold', s=.94, w=1.0, k=2.6), macro=[.045, .5]); m.mat('floor', 'tex/t_floorin', 3.0, (.25, .24, .23), macro=[.07, .4], rough=.75); m.mat('brick', 'tex/t_brick', 2.4, (.30, .185, .135), 'brick', macro=[.06, .35]); m.mat('conc', 'tex/t_concwall', 3.0, (.33, .32, .29), macro=[.05, .35]); m.mat('concd', 'tex/t_concdirt', 3.0, (.24, .21, .19), macro=[.05, .3])
 m.mat('corr', 'tex/t_corr', 2.6, (.33, .37, .39), 'metal', macro=[.06, .3]); m.mat('corrold', 'tex/t_corrold', 2.4, (.36, .36, .36), 'metal', macro=[.06, .3]); m.mat('paint', 'tex/t_paint', 2.0, (.62, .61, .60), 'metal'); m.mat('rust', 'tex/t_rust', 2.0, (.24, .15, .11), 'metal'); m.mat('grate', 'tex/t_grate', 1.6, (.17, .17, .15), 'metal'); m.mat('planks', 'tex/t_planks', 2.0, (.20, .19, .17), 'wood'); m.mat('wood', 'tex/t_wood', 2.0, (.34, .22, .14), 'wood')
-m.mat('glass', None, 1.0, (.03, .035, .04), 'glass', tint=[.028, .035, .04], rough=.12); m.mat('fence', 'tex/t_fence', .56, (.4, .4, .4), 'metal', atest=.35, double=1, trans=.72); m.mat('dark', None, 1.0, (.03, .03, .03), 'rubber', tint=[.03, .03, .032], rough=1.5); m.mat('decals', 'maps/industrial/decals', 1.0, (.3, .3, .3), decal=1); m.mat('lampon', None, 1.0, (.8, .7, .5), 'glass', tint=[1, .84, .60], emit=7.0)
+m.mat('glass', None, 1.0, (.03, .035, .04), 'glass', tint=[.028, .035, .04], rough=.12); m.mat('fence', 'tex/t_fence', .56, (.4, .4, .4), 'metal', atest=.35, blend=1, double=1, trans=.72); m.mat('dark', None, 1.0, (.03, .03, .03), 'rubber', tint=[.03, .03, .032], rough=1.5); m.mat('decals', 'maps/industrial/decals', 1.0, (.3, .3, .3), decal=1, tint=[.70, .69, .66]); m.mat('lampon', None, 1.0, (.8, .7, .5), 'glass', tint=[1, .84, .60], emit=7.0)
 BLU, RED, GRN, ORA, GRY, WHT, YEL, TEA, NAV = (.030, .105, .25), (.30, .045, .032), (.045, .16, .10), (.62, .185, .028), (.30, .32, .33), (.60, .60, .57), (.62, .38, .045), (.03, .19, .20), (.035, .055, .11)
 # ---------- suolo ----------
 G0 = m.rect('asph', (-28, 0, 21), (1, 0, 0), (0, 0, -1), 56, 42, 1, d=1.15, xs=np.linspace(0, 56, 15), ys=np.linspace(0, 42, 11)); m.col((0, -.5, 0), (160, 1.0, 130), 0, 'asphalt')
@@ -49,14 +49,14 @@ for x in (4.4, 5.4): m.bar('paint', (x, 5.95, -6.6), (x, 5.95, 6.6), .22, .5, YE
 m.prop('overhead_crane_winch', 4.9, 2.9, 1.2, PI / 2, .72); m.tube('dark', [(4.9, 5.8, 1.2), (4.9, 3.6, 1.2)], .02, 5)
 # soppalchi, passerella, scale
 def mezz(s):
-    x0, x1 = (-10.85, 1.2) if s < 0 else (-1.2, 10.85); z0, z1 = (-7.3, -4.4) if s < 0 else (4.4, 7.3); w = x1 - x0; cx = (x0 + x1) / 2; cz = (z0 + z1) / 2; m.box('grate', (cx, 3.24, cz), (w, .06, 2.9), 0, 1.25, 'ud', col=False, d=.8); m.col((cx, 3.2, cz), (w, .2, 2.9), 0, 'metal')
+    x0, x1 = (-10.85, 1.2) if s < 0 else (-1.2, 10.85); z0, z1 = (-7.3, -4.4) if s < 0 else (4.4, 7.3); w = x1 - x0; cx = (x0 + x1) / 2; cz = (z0 + z1) / 2; m.box('grate', (cx, 3.24, cz), (w, .06, 2.9), 0, 1.75, 'ud', col=False, d=.8); m.col((cx, 3.2, cz), (w, .2, 2.9), 0, 'metal')
     for z in (z0 + .1, z1 - .06): m.bar('paint', (x0, 3.12, z), (x1, 3.12, z), .1, .22, YEL if abs(z) < 5 else steel, I=False)
     for x in np.arange(x0 + .1, x1, 1.98): m.bar('paint', (x, 3.12, z0), (x, 3.12, z1), .08, .18, steel, ends=False)
     for x in np.arange(x0 + (.6 if s < 0 else .7), x1, 3.6): zc = -4.55 * -s * -1 if False else 4.55 * s; m.bar('paint', (x, 0, zc), (x, 3.05, zc), .16, .16, steel, I=True, ends=False, up=(0, 0, 1)); m.col((x, 1.5, zc), (.18, 3.05, .18), 0, 'metal'); m.box('dark', (x, 0, zc), (.3, .015, .3), 0, 1, 'u', col=False, kind='vl')
     ze = 4.42 * s; lx = -8.6 * -s if s > 0 else -8.6; pts = [(-10.85, 3.3, ze), (-8.6, 3.3, ze)] if s < 0 else [(10.85, 3.3, ze), (8.6, 3.3, ze)]; railing(m, pts); e = [(-7.4, 3.3, ze), (-1.0, 3.3, ze)] if s < 0 else [(7.4, 3.3, ze), (1.0, 3.3, ze)]; railing(m, e); q = 1.0 * -s; railing(m, [(q, 3.3, ze), (1.2 * -s, 3.3, ze), (1.2 * -s, 3.3, 7.2 * s)])
-    xl = 8.0 * s; m.box('grate', (xl, 3.24, 3.82 * s), (1.2, .06, 1.16), 0, 1.25, 'ud', col=False, d=.8); m.col((xl, 3.2, 3.82 * s), (1.2, .2, 1.16), 0, 'metal'); railing(m, [(8.6 * s, 3.3, 4.4 * s), (8.6 * s, 3.3, 3.24 * s), (7.4 * s, 3.3, 3.24 * s)][:3]) if False else (railing(m, [(8.6 * s, 3.3, 4.36 * s), (8.6 * s, 3.3, 3.24 * s), (7.42 * s, 3.3, 3.24 * s)]))
+    xl = 8.0 * s; m.box('grate', (xl, 3.24, 3.82 * s), (1.2, .06, 1.16), 0, 1.75, 'ud', col=False, d=.8); m.col((xl, 3.2, 3.82 * s), (1.2, .2, 1.16), 0, 'metal'); railing(m, [(8.6 * s, 3.3, 4.4 * s), (8.6 * s, 3.3, 3.24 * s), (7.4 * s, 3.3, 3.24 * s)][:3]) if False else (railing(m, [(8.6 * s, 3.3, 4.36 * s), (8.6 * s, 3.3, 3.24 * s), (7.42 * s, 3.3, 3.24 * s)]))
     m.bar('paint', (8.6 * s, 0, 3.26 * s), (8.6 * s, 3.2, 3.26 * s), .1, None, steel, ends=False); m.col((8.6 * s, 1.6, 3.26 * s), (.12, 3.2, .12), 0, 'metal'); stairs(m, 2.6 * s, 0, 3.82 * s, PI / 2 if s < 0 else -PI / 2, 1.0, 3.3, 4.8)
-mezz(-1); mezz(1); m.box('grate', (0, 3.24, 0), (2.0, .06, 8.84), 0, 1.25, 'ud', col=False, d=.8); m.col((0, 3.2, 0), (2.0, .2, 8.84), 0, 'metal'); [m.bar('paint', (x, 3.1, -4.4), (x, 3.1, 4.4), .1, .24, YEL) for x in (-.98, .98)]; [railing(m, [(x, 3.3, -4.4), (x, 3.3, 4.4)]) for x in (-1, 1)]; [m.bar('paint', (-1, 3.12, z), (1, 3.12, z), .07, .14, steel, ends=False) for z in (-3, -1.5, 0, 1.5, 3)]
+mezz(-1); mezz(1); m.box('grate', (0, 3.24, 0), (2.0, .06, 8.84), 0, 1.75, 'ud', col=False, d=.8); m.col((0, 3.2, 0), (2.0, .2, 8.84), 0, 'metal'); [m.bar('paint', (x, 3.1, -4.4), (x, 3.1, 4.4), .1, .24, YEL) for x in (-.98, .98)]; [railing(m, [(x, 3.3, -4.4), (x, 3.3, 4.4)]) for x in (-1, 1)]; [m.bar('paint', (-1, 3.12, z), (1, 3.12, z), .07, .14, steel, ends=False) for z in (-3, -1.5, 0, 1.5, 3)]
 rack(m, 5.6, -2.05, 0, 2); rack(m, -5.6, 2.05, PI, 2)
 # arredo interno
 P = m.prop
@@ -123,7 +123,7 @@ for a in (('tyre', -8.5, -11.2, 2.2, .2, 6), ('tyre', 9.6, 12.2, 2.2, -.1, 6), (
 # ---------- sfondo ----------
 def bld(x, z, w, h, d, mat, yaw=0, tint=1, win=True):
     with m.at(x, 0, z, yaw):
-        m.box(mat, (0, 0, 0), (w, h, d), 0, tint, 'snewu', kind='vl', col=False); m.box('conc', (0, h, 0), (w + .5, .5, d + .5), 0, .8, 'snewu', kind='vl', col=False)
+        m.box(mat, (0, 0, 0), (w, h, d), 0, tint, 'snewu', kind='vl', col=False, inset=2.6); m.box('conc', (0, h, 0), (w + .5, .5, d + .5), 0, .8, 'snewu', kind='vl', col=False)
         if win:
             for f in 'sn':
                 s = 1 if f == 's' else -1
