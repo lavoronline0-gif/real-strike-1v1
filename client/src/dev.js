@@ -1,0 +1,25 @@
+// Banco di prova per sviluppo: pose, armi, soldati, mappe. Non incluso nel gioco pubblicato.
+import * as THREE from 'three';
+import { Gfx, TIERS } from './gfx/gfx.js';
+import { Assets } from './assets.js';
+import { Viewmodel } from './gfx/viewmodel.js';
+import { W } from '../../shared/weapons.js';
+const cv = document.getElementById('c'); const g = new Gfx(cv); g.drs = false; const a = new Assets(g); const D = (window.dev = { g, a, THREE, W, ready: false });
+D.studio = async () => { const e = await a.cube('env/studio.bin'); g.U.uEnv.value = e; g.U.uEnvP.value.set(1.0, 5, 2.4, 1); g.U.uSunDir.value.set(-0.45, 0.75, 0.55).normalize(); g.U.uSunCol.value.set(2.2, 2.1, 1.95); g.U.uDynOn.value.set(0, 0); };
+D.amb = (p, k = 1) => { const c = [[0.42, 0.40, 0.37], [0.34, 0.36, 0.40], [0.75, 0.78, 0.82], [0.22, 0.20, 0.18], [0.44, 0.42, 0.40], [0.36, 0.38, 0.42]]; p.uAC.value.forEach((v, i) => v.fromArray(c[i]).multiplyScalar(k)); };
+D.bg = (r, gg, b) => { g.r.setClearColor(new THREE.Color(r, gg, b), 1); };
+D.vm = async () => { if (!D.v) { D.v = new Viewmodel(g, a); await D.v.init(); D.amb(D.v.probe); g.scene.add(D.v.root); } return D.v; };
+D.state = (key, o = {}) => ({ w: W[key], ads: 0, sprint: 0, crouch: 0, speed: 0, ground: 1, rel: 0, relN: 1, bolt: 0, sw: 0, eq: 0, nadeT: 0, nadeOut: 0, mag: 10, trig: 0, slide: 0, mantle: 0, dyaw: 0, dpitch: 0, landV: 0, ...o });
+D.fov = (h) => { g.cam.fov = 2 * Math.atan(Math.tan(h * Math.PI / 360) / g.aspect) * 180 / Math.PI; };
+D.shotVM = async (key, o, view) => { const v = await D.vm(); await v.model(key); g.cam.position.set(0, 1.6, 0); g.cam.quaternion.identity(); D.fov(80); g.vmCam.fov = o.vfov || 40; v.wg.visible = true; const st = D.state(key, o); for (let i = 0; i < 40; i++) v.update(1 / 30, g.cam, st); g.scene.updateMatrixWorld(); if (view) { const c = g.vmCam; g.cam.position.set(...view.p); g.cam.lookAt(new THREE.Vector3(...view.t)); g.vmCam.fov = view.fov || 24; } g.render(0.016); };
+D.VR = { R: { p: [0.62, 1.50, -0.12], t: [0.10, 1.42, -0.28], fov: 26 }, L: { p: [-0.42, 1.50, -0.20], t: [0.10, 1.42, -0.34], fov: 34 }, B: { p: [0.02, 1.62, 0.22], t: [0.10, 1.42, -0.30], fov: 34 }, U: { p: [0.0, 1.02, -0.15], t: [0.10, 1.45, -0.42], fov: 34 }, T: { p: [0.05, 2.05, -0.25], t: [0.10, 1.42, -0.42], fov: 34 }, F: { p: [-0.25, 1.62, -1.1], t: [0.10, 1.42, -0.40], fov: 30 } };
+D.ready = true;
+import { Soldier } from './gfx/soldier.js'; import { Clips } from './gfx/rig.js';
+D.sold = async (body = 'm4', camo = 'orig', key = 'm4a1') => { D.clips ||= new Clips(await a.json('data/anims.json')); const s = new Soldier(g, a, D.clips); await s.load(body, camo); await s.model(key); D.amb(s.probe); g.scene.add(s.root); return s; };
+D.pose = (s, o = {}, x = {}, n = 60, dt = 1 / 30) => { const e = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, crouch: 0, ads: 1, f: 3, alive: 1, wa: W[x.key || 'm4a1'].id, wb: 5, pp: 0, ...o }; for (let i = 0; i < n; i++) s.update(dt, e, x); };
+D.look = (p, t, fov = 40) => { g.cam.position.set(...p); g.cam.lookAt(new THREE.Vector3(...t)); g.cam.fov = fov; };
+D.floor = () => { if (D.fl) return; const m = new THREE.Mesh(new THREE.PlaneGeometry(30, 30).rotateX(-Math.PI / 2), g.mat({ tint: [0.12, 0.12, 0.125], probe: D.fp = g.probe(), stat: false, rough: 1.6 })); D.amb(D.fp, 0.6); g.scene.add(m); D.fl = m; };
+D.cast = (s, i = 0) => { g.casters[i] = { on: true, pos: s.root.position, meshes: s.meshes(), r: 1.6, k: 1 }; };
+import { Level } from './gfx/level.js';
+D.level = async (id) => { if (D.lv) D.lv.dispose(); const l = D.lv = new Level(g, a); D.bg && (g.scene.background = null); await l.load(id); return l; };
+D.eye = (x, y, z, yaw = 0, pitch = 0, fovh = 88) => { g.cam.position.set(x, y, z); g.cam.rotation.set(pitch, yaw, 0, 'YXZ'); g.cam.fov = 2 * Math.atan(Math.tan(fovh * Math.PI / 360) / g.cam.aspect) * 180 / Math.PI; g.cam.updateMatrixWorld(true); };
