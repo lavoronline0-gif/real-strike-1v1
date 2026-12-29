@@ -1,0 +1,3 @@
+// Mappa minima per i test automatici
+export const arena = { id: 'arena', name: 'Test', bounds: [-20, -20, 20, 20], killY: -10, navMax: 0.8, spawns: [{ p: [0, 0, 15], yaw: 0 }, { p: [0, 0, -15], yaw: Math.PI }], ents: [{ type: 'barrel', p: [6, 0, 0] }, { type: 'ammo', p: [-6, 0, 0] }],
+  colliders: [{ t: 'b', c: [0, -0.5, 0], h: [20, 0.5, 20], m: 0 }, { t: 'b', c: [20.5, 2, 0], h: [0.5, 2, 20], m: 0 }, { t: 'b', c: [-20.5, 2, 0], h: [0.5, 2, 20], m: 0 }, { t: 'b', c: [0, 2, 20.5], h: [20, 2, 0.5], m: 0 }, { t: 'b', c: [0, 2, -20.5], h: [20, 2, 0.5], m: 0 }, { t: 'b', c: [-10, 0.6, 0], h: [1, 0.6, 1], m: 2 }, { t: 'c', c: [6, 0.45, 0], r: 0.3, h: 0.45, m: 1, ent: 0 }] };
