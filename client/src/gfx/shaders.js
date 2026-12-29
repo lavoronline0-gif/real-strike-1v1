@@ -74,7 +74,7 @@ vec4 outc(vec3 c,float a){
 
 export const FRAG = /* glsl */`
 precision highp float; precision highp sampler2DShadow;
-uniform sampler2D uC; uniform sampler2D uN; uniform vec3 uTint; uniform vec4 uMat; // x normale, y ruvidità*, z metallo+, w emissione
+uniform sampler2D uC; uniform sampler2D uN; uniform vec3 uTint; uniform float uSoft; uniform vec4 uMat; // x normale, y ruvidità*, z metallo+, w emissione
 varying vec3 vWP; varying vec3 vN; varying vec2 vUv;
 ${LIGHT_FN}
 #ifdef LIGHTMAP
@@ -134,11 +134,11 @@ float statShadow(vec3 wp){vec3 p=(uStatM*vec4(wp,1.)).xyz;if(p.x<0.||p.x>1.||p.y
 #endif
 vec3 bumpN(vec3 N,vec2 uv,vec2 m){vec3 dp1=dFdx(vWP),dp2=dFdy(vWP);vec2 d1=dFdx(uv),d2=dFdy(uv);vec3 p2=cross(dp2,N),p1=cross(N,dp1);vec3 T=p2*d1.x+p1*d2.x,B=p2*d1.y+p1*d2.y;float k=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));return normalize(T*k*m.x-B*k*m.y+N*sqrt(max(.05,1.-dot(m,m))));}
 void main(){
-  vec4 tc=texture2D(uC,vUv);
+  vec4 tc=texture2D(uC,vUv,uSoft);
   #ifdef ATEST
     if(tc.a<ATEST)discard;
   #endif
-  vec3 tn=texture2D(uN,vUv).xyz; vec3 alb=tc.rgb*uTint; float wet=0.;
+  vec3 tn=texture2D(uN,vUv,uSoft).xyz; vec3 alb=tc.rgb*uTint; float wet=0.;
   #ifdef GROUND
     vec4 sp=texture2D(uSplat,vSplat); vec3 c2=texture2D(uC2,vUv*uGr.x).rgb,n2=texture2D(uN2,vUv*uGr.x).xyz;
     float h1=lum(tc.rgb),k2=clamp((sp.r-.5)*uGr.z+.5+(lum(c2)-h1)*.9,0.,1.); alb=mix(alb,c2,k2); tn=mix(tn,n2,k2);
