@@ -29,7 +29,7 @@ Poi apri `http://localhost:8080`. Dallo stesso Wi‑Fi i telefoni entrano con `h
 
 Il gioco è un unico programma Node: pagina e server di gioco stanno insieme sulla stessa porta. Va bene qualsiasi servizio che esegua Node o Docker e lasci passare i WebSocket.
 
-- **Render.com** (piano gratuito): carica questa cartella in un repository GitHub, poi *New → Blueprint* e scegli il repository. `render.yaml` contiene già tutto. Il piano gratuito si addormenta quando nessuno gioca: la prima apertura può richiedere circa un minuto.
+- **Render.com** (piano gratuito): apri [questo link](https://render.com/deploy?repo=https://github.com/lavoronline0-gif/real-strike-1v1), accedi e conferma; `render.yaml` contiene già tutto. In alternativa: *New → Blueprint* e scegli il repository. Il piano gratuito si addormenta quando nessuno gioca: la prima apertura può richiedere circa un minuto.
 - **Railway, Fly.io, un VPS…**: usa il `Dockerfile`.
 - **Senza pubblicare niente**: con il gioco acceso sul computer, un tunnel gli dà un indirizzo pubblico temporaneo.
 
