@@ -73,7 +73,7 @@ class App {
 
   // ---------- connessione ----------
   async probe() {
-    this.online = null; this.offMsg = ''; let ok = false; if (window.claude && window.claude.use) { this.cl = this.cl || claudeRoom(this); const r = await this.cl.ready(); ok = r.ok; this.offMsg = r.msg || ''; } else if (/^https?:$/.test(location.protocol)) { try { const c = new AbortController(), t = setTimeout(() => c.abort(), 7000), r = await fetch('healthz', { cache: 'no-store', signal: c.signal }); clearTimeout(t); ok = r.ok && !!(await r.json()).ok; } catch (e) { ok = false; } } this.online = ok; if (this.menu && ['main', 'play'].includes(this.menu.page)) this.menu.render();
+    this.online = null; this.offMsg = ''; let ok = false; if (window.claude && window.claude.use) { this.cl = this.cl || claudeRoom(this); this.sharing(); const r = await this.cl.ready(); ok = r.ok; this.offMsg = r.msg || ''; } else if (/^https?:$/.test(location.protocol)) { try { const c = new AbortController(), t = setTimeout(() => c.abort(), 7000), r = await fetch('healthz', { cache: 'no-store', signal: c.signal }); clearTimeout(t); ok = r.ok && !!(await r.json()).ok; } catch (e) { ok = false; } } this.online = ok; if (this.menu && ['main', 'play'].includes(this.menu.page)) this.menu.render();
   }
   wsUrl() { const u = new URL('ws', location.href); u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:'; u.search = ''; u.hash = ''; return u.href; }
   async transport(create, code) { if (this.cl) return this.cl.transport(create, code); const t = new WsTransport(this.wsUrl()); await t.open(); return t; }
@@ -128,7 +128,15 @@ class App {
   }
   async toResult(S) { if (this.session !== S || !this.res) return; this.game.on && this.input.enable(false); this.hud.show(false); this.menu.stack = []; this.menu.page = 'result'; this.menu.r.dataset.p = 'result'; this.menu.render(true); }
   rematch() { const S = this.session; if (!S) return; if (this.res && this.res.bot) { S.send({ t: 'rematch' }); return; } S.send({ t: 'rematch', map: this.remap || undefined }); this.menu.render(); }
-  canShare() { return !!navigator.share; }
+  canShare() { return !!navigator.share && !this.cl; }
+  /** pagina su claude.ai: il tasto "Invita" apre la condivisione e compare solo a chi può usarla */
+  async sharing() {
+    if (this.shc !== undefined) return; this.shc = null; const upd = () => { const k = `${this.canInvite()}${this.isPrivate()}`; if (k !== this.shk && this.menu && ['play', 'room'].includes(this.menu.page)) this.menu.render(); this.shk = k; };
+    try { const ui = await window.claude.use('ui'); if (!ui || !ui.share) return; this.shc = await ui.share({ change: (s) => { this.shs = s; if (this.shc) upd(); } }); upd(); } catch (e) { this.shc = null; }
+  }
+  canInvite() { const s = this.shs; return !!(this.shc && s && !s.disabled && s.action !== 'export' && s.action !== 'copy'); }
+  isPrivate() { return this.canInvite() && this.shs.access === 'owner'; }
+  invitePage() { if (this.shc) this.shc.set({ open: true }).catch(() => { /* rifiutato: resta il tasto della pagina */ }); }
   invite() { const c = this.session.room.code; return this.cl ? { text: `REAL STRIKE 1V1 — entra con il codice ${c}` } : { text: `REAL STRIKE 1V1 — entra con il codice ${c}`, url: `${location.origin}${location.pathname}?r=${c}` }; }
   async copy() { const c = this.session.room.code; let ok = false; try { await navigator.clipboard.writeText(c); ok = true; } catch (e) { try { const t = document.createElement('textarea'); t.value = c; t.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(t); t.select(); ok = document.execCommand('copy'); t.remove(); } catch (x) { ok = false; } } const b = document.querySelector('[data-a="copy"]'); if (b) b.lastChild.textContent = ok ? 'Copiato' : c; }
   async share() { try { await navigator.share({ title: 'Real Strike 1v1', ...this.invite() }); } catch (e) { /* annullato */ } }
