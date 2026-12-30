@@ -109,7 +109,7 @@ def neonpano(s):
     [e.inputs[1].__setattr__('default_value', float(k)) for e, k in getattr(s, '_emn', [])]
     for i, (P, n, c) in enumerate(getattr(s, 'glowq', [])):
         me = bpy.data.meshes.new('ng'); me.from_pydata(tob(P + n * .03), [], [(0, 1, 2, 3)]); mt = bpy.data.materials.new('ng'); mt.use_nodes = True; nt = mt.node_tree; nt.nodes.clear(); o = nt.nodes.new('ShaderNodeOutputMaterial'); e = nt.nodes.new('ShaderNodeEmission'); e.inputs[0].default_value = (*[float(x) for x in c], 1); e.inputs[1].default_value = 3.0; nt.links.new(e.outputs[0], o.inputs[0]); me.materials.append(mt); ob = bpy.data.objects.new('ng', me); bpy.context.scene.collection.objects.link(ob)
-def pano(s, o, w=512, spp=48, fn='/tmp/claude-0/s/940347607660/scratchpad/pano.hdr'):
+def pano(s, o, w=512, spp=48, fn=__import__('tempfile').gettempdir() + '/pano.hdr'):
     sc = bpy.context.scene; c = bpy.data.cameras.new('c'); c.type = 'PANO'; c.panorama_type = 'EQUIRECTANGULAR'; ob = bpy.data.objects.new('c', c); sc.collection.objects.link(ob); ob.location = (o[0], -o[2], o[1]); ob.rotation_euler = (math.pi / 2, 0, -math.pi / 2); sc.camera = ob; sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = w, w // 2, 100; sc.cycles.samples = spp; sc.cycles.use_denoising = False; sc.render.image_settings.file_format = 'HDR'; sc.render.filepath = fn; bpy.ops.render.render(write_still=True); im = bpy.data.images.load(fn, check_existing=False); a = np.empty(w * (w // 2) * 4, np.float32); im.pixels.foreach_get(a); a = a.reshape(w // 2, w, 4)[::-1, :, :3].copy(); bpy.data.images.remove(im); return oidn(a, b'RT')
 def pages(s, out, size=2048):
     """atlanti 2048² per gli oggetti: @O opachi, @A con alfa; UV fuori da 0..1 -> texture singola"""

@@ -15,7 +15,7 @@ Il codice del gioco, le mappe, i veicoli, il fucile a pompa M870, gli arredi mil
 | Passi | Fantozzi's Footsteps (OpenGameArt) | CC0 |
 | Ricariche, esplosioni, impatti, vetri, voci, ambienti (vento, traffico, uccelli) | OpenGameArt, raccolte CC0 («gun-reload-sounds», «shotgun-reload-sound-effects», «equipment-clicks», «glass-break», «explosion-0», «metal-impact-sounds», «high-traffic-road-sounds», «windy-ambient-noise» e altre), rimontate | CC0 |
 | Suoni di interfaccia | Kenney | CC0 |
-| Caratteri | Barlow Condensed, Black Ops One, Anton, Monoton, Pacifico, Russo One, Sedgwick Ave Display, Rubik Wet Paint, Stardos Stencil (SIL OFL 1.1); Permanent Marker (Apache 2.0) | OFL / Apache |
+| Caratteri | Barlow Condensed, Black Ops One, Anton, Monoton, Pacifico, Russo One, Sedgwick Ave Display, Rubik Wet Paint, Stardos Stencil (SIL OFL 1.1); Permanent Marker (Apache 2.0) | OFL (testo in `licenses/OFL-BarlowCondensed.txt`) / Apache |
 | Motore grafico | three.js | MIT |
 | WebSocket | ws | MIT |
 | Decompressione | fflate | MIT |
