@@ -2,6 +2,7 @@
 import { PLAYER as P, B, DT } from './constants.js';
 import { clamp, wrapAngle, Rng } from './math.js';
 import { curWeapon, curMag, curRes, eyeHeight } from './movement.js';
+import { chestY } from './hitbox.js';
 
 // otto direzioni: le prime quattro si calcolano, le altre sono le opposte
 const DX = [1, 0, 1, 1, -1, 0, -1, -1], DZ = [0, 1, 1, -1, 0, -1, -1, 1];
@@ -40,7 +41,7 @@ export class Bot {
     else {
       if (this.spawnT !== p.lastSpawn) { this.spawnT = p.lastSpawn; this.yaw = s.yaw; }
       const e = o && o.s.alive ? o.s : null; let vis = false, dist = 99, ty = this.yaw, tp = 0;
-      if (e) { const dx = e.x - s.x, dy = e.y + 1.25 * (1 - 0.3 * e.crouch) - eye, dz = e.z - s.z; dist = Math.hypot(dx, dy, dz); ty = Math.atan2(-dx, -dz); tp = Math.asin(clamp(dy / dist, -1, 1)); vis = (Math.abs(wrapAngle(ty - this.yaw)) < 1.15 || dist < 5) && m.world.clear(s.x, eye, s.z, e.x, e.y + 1.4 * (1 - 0.3 * e.crouch), e.z, 2); }
+      if (e) { const dx = e.x - s.x, dy = e.y + chestY(e) - eye, dz = e.z - s.z; dist = Math.hypot(dx, dy, dz); ty = Math.atan2(-dx, -dz); tp = Math.asin(clamp(dy / dist, -1, 1)); vis = (Math.abs(wrapAngle(ty - this.yaw)) < 1.15 || dist < 5) && m.world.clear(s.x, eye, s.z, e.x, e.y + chestY(e) + 0.15, e.z, 2); }
       if (vis) { this.seen += DT; this.lost = 0; this.goal = [e.x, e.y, e.z]; } else { this.seen = Math.max(0, this.seen - DT * 2); this.lost += DT; }
       this.eT -= DT; if (this.eT <= 0) { this.eT = 0.25 + R.next() * 0.35; this.err = [(R.next() - 0.5) * 2 * this.lv.err, (R.next() - 0.5) * 1.4 * this.lv.err]; }
       const wp = curWeapon(s), far = dist > 26;

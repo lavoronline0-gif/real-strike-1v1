@@ -21,6 +21,21 @@ order = [];
 def walk(n): order.append(n); [walk(b) for b in bones if par[b] == n]
 [walk(b) for b in bones if par[b] is None]
 C = Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)))  # Z-up -> Y-up
+DROP = {'crouch': .11, 'crouchwalk': .11}  # più bassi dell'originale: la testa deve stare dove il server la colpisce (altezza da accovacciati 1,20 m)
+CALM = {'jog': (.42, .035), 'sprint': (.62, .02)}  # rimbalzo del bacino (quota tenuta, rialzo in m): l'originale saltella 23 cm, una corsa vera circa 10
+def legs(g, sr, sc, inv):
+    """Per ogni gamba due correzioni: coscia e stinco puntano dove serve perché la caviglia finisca nel punto dell'animazione originale."""
+    out = {}
+    for S in 'LR':
+        T_, C_, F_ = (f'Bip01 {S} {k}' for k in ('Thigh', 'Calf', 'Foot')); h, kn, an = (g[inv[k]].translation for k in (T_, C_, F_)); ank = rest[F_].translation + (an - sr[inv[F_]].translation) * sc
+        la, lb = (rest[C_].translation - rest[T_].translation).length, (rest[F_].translation - rest[C_].translation).length; ax = (an - h).normalized(); po = (kn - h) - ax * (kn - h).dot(ax); st = {}
+        def thigh(loc, rq, T_=T_, C_=C_, ank=ank, la=la, lb=lb, po=po, st=st):
+            c = ank - loc; d = min(max(c.length, abs(la - lb) + .01), (la + lb) * .9995); c.normalize(); q = po if po.length > .012 else V((0, -1, 0)); q = (q - c * q.dot(c)).normalized(); x = (la * la - lb * lb + d * d) / (2 * d); st['k'] = loc + c * x + q * math.sqrt(max(0, la * la - x * x)); st['a'] = loc + c * d
+            now = (rq @ (rest[T_].to_quaternion().inverted() @ (rest[C_].translation - rest[T_].translation))).normalized(); return now.rotation_difference((st['k'] - loc).normalized()) @ rq
+        def calf(loc, rq, C_=C_, F_=F_, st=st):
+            now = (rq @ (rest[C_].to_quaternion().inverted() @ (rest[F_].translation - rest[C_].translation))).normalized(); return now.rotation_difference((st['a'] - loc).normalized()) @ rq
+        out[T_] = thigh; out[C_] = calf
+    return out
 for file, names in WANT.items():
     before = set(bpy.data.objects); ba = set(bpy.data.actions); bpy.ops.import_scene.gltf(filepath=file); new = [o for o in bpy.data.objects if o not in before]; S = next(o for o in new if o.type == 'ARMATURE'); acts = {a.name.split('|')[-1].split('.')[0]: a for a in bpy.data.actions if a not in ba}
     for o in new:
@@ -37,7 +52,9 @@ for file, names in WANT.items():
     for a, b in M.items():
         r = rest[b].to_quaternion(); part = b.split(' ')[-1]; side = b.split(' ')[1]
         if part in CH and f'Bip01 {side} {CH[part]}' in inv:
-            cb = f'Bip01 {side} {CH[part]}'; ds = (sr[inv[cb]].translation - sr[a].translation).normalized(); dt = (rest[cb].translation - rest[b].translation).normalized(); r = dt.rotation_difference(ds) @ r
+            cb = f'Bip01 {side} {CH[part]}'; ds = (sr[inv[cb]].translation - sr[a].translation).normalized(); dt = (rest[cb].translation - rest[b].translation).normalized()
+            if part == 'Foot': ds, dt = V((ds.x, ds.y, 0)).normalized(), V((dt.x, dt.y, 0)).normalized()
+            r = dt.rotation_difference(ds) @ r
         elif part == 'Hand': # mano: eredita la correzione dell'avambraccio
             pf = f'Bip01 {side} Forearm'; ds = (sr[a].translation - sr[inv[pf]].translation).normalized(); dt = (rest[b].translation - rest[pf].translation).normalized(); r = dt.rotation_difference(ds) @ r
         match[b] = r
@@ -45,20 +62,26 @@ for file, names in WANT.items():
     sc = leg(rest, 'Bip01 L Thigh', 'Bip01 L Calf', 'Bip01 L Foot') / leg(sr, inv['Bip01 L Thigh'], inv['Bip01 L Calf'], inv['Bip01 L Foot']); print('scala gambe', round(sc, 3)); hp = inv['Bip01 Pelvis']
     for n, out in names.items():
         if n not in acts: print('MANCA', n); continue
-        a = setact(n); f0, f1 = a.frame_range; dur = (f1 - f0) / bpy.context.scene.render.fps; cnt = max(2, int(round(dur * FPS)) + 1); q = {b: [] for b in M.values()}; pos = []; feet = []
+        a = setact(n); f0, f1 = a.frame_range; dur = (f1 - f0) / bpy.context.scene.render.fps; cnt = max(2, int(round(dur * FPS)) + 1); q = {b: [] for b in M.values()}; pos = []; feet = []; low = []
+        if out in CALM: # quota media del bacino
+            mz = 0
+            for i in range(cnt): fr = f0 + (f1 - f0) * i / (cnt - 1); bpy.context.scene.frame_set(int(math.floor(fr)), subframe=fr - math.floor(fr)); mz += (rest['Bip01 Pelvis'].translation.z + ((SW @ S.pose.bones[hp].matrix).translation.z - sr[hp].translation.z) * sc) / cnt
         for i in range(cnt):
-            fr = f0 + (f1 - f0) * i / (cnt - 1); bpy.context.scene.frame_set(int(math.floor(fr)), subframe=fr - math.floor(fr)); g = {x: SW @ S.pose.bones[x].matrix for x in M}; pose = {}
+            fr = f0 + (f1 - f0) * i / (cnt - 1); bpy.context.scene.frame_set(int(math.floor(fr)), subframe=fr - math.floor(fr)); g = {x: SW @ S.pose.bones[x].matrix for x in M}; pose = {}; knee = legs(g, sr, sc, inv)
             for b in order:
                 p = par[b]; rel = rest[p].inverted() @ rest[b] if p else rest[b]; base = (pose[p] @ rel) if p else rel.copy()
                 if b in inv:
                     s = inv[b]; rq = (g[s].to_quaternion() @ sr[s].to_quaternion().inverted()) @ match[b]; loc = base.translation.copy()
-                    if b == 'Bip01 Pelvis': loc = rest[b].translation + (g[hp].translation - sr[hp].translation) * sc
+                    if b == 'Bip01 Pelvis': loc = rest[b].translation + (g[hp].translation - sr[hp].translation) * sc - V((0, 0, DROP.get(out, 0)))
+                    if b == 'Bip01 Pelvis' and out in CALM: k, up = CALM[out]; loc.z = mz + (loc.z - mz) * k + up
+                    if b in knee: rq = knee[b](loc, rq)
                     m = Matrix.LocRotScale(loc, rq, None)
                 else: m = base
                 pose[b] = m
                 if b in inv: l = (C @ m) if not p else pose[p].inverted() @ m; q[b].append(l.to_quaternion()); 
                 if b == 'Bip01 Pelvis': pos.append((C @ m).translation.copy())
             feet.append([pose['Bip01 L Toe0'].translation.copy(), pose['Bip01 R Toe0'].translation.copy()])
+            low.append(min(pose[f'Bip01 {S} {k}'].translation.z - rest[f'Bip01 {S} {k}'].translation.z for S in 'LR' for k in ('Foot', 'Toe0')))
         for b, l in q.items():
             for i in range(1, len(l)):
                 if l[i].dot(l[i - 1]) < 0: l[i].negate()
@@ -67,6 +90,7 @@ for file, names in WANT.items():
         for k in (0, 1):
             for i in range(1, cnt):
                 if feet[i][k].z < lo + 0.045 and feet[i - 1][k].z < lo + 0.045: v.append((feet[i][k].y - feet[i - 1][k].y) * FPS)
+        print('SUOLO %-11s min %+.3f  max %+.3f' % (out, min(low), max(low)))
         clips[out] = {'n': cnt, 'd': round(dur, 4), 'p': base64.b64encode(np.array([[p.x, p.y, p.z] for p in pos], dtype='<f4').tobytes()).decode(), 'b': {b: base64.b64encode((np.clip(np.array([[k.x, k.y, k.z, k.w] for k in l]), -1, 1) * 32767).round().astype('<i2').tobytes()).decode() for b, l in q.items()}}
         meta[out] = (round(dur, 2), round(float(np.median(v)) if v else 0, 2)); clips[out]['v'] = abs(meta[out][1])
     S.animation_data.action = None; bpy.data.objects.remove(S)

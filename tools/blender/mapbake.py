@@ -101,6 +101,9 @@ def bake(s, res=2048, spp=(96, 64, 48), vspp=(128, 96), probes=(2.0, (.9, 2.5, 4
     s.PB = dict(o=[ox, oz], st=st, n=[nx, nz, len(hs)], h=list(hs), a=p); log('sonde', p.shape, 'interne', round(float(ins.mean()), 2)); s.scale = float(np.percentile(amb.max(-1)[cov], 99.7)); s.ENV = []; sc = bpy.context.scene; light(s, True, True); neonpano(s)
     for o in envs: s.ENV.append(pano(s, o))
     log('ambiente')
+def codifica(a, scale):
+    """radice quadrata con spalla morbida sul canale più alto: vicino alle lampade la luce resta sfumata e non cambia tinta"""
+    v = np.maximum(a / scale, 0); m = v.max(-1, keepdims=True); k = np.where(m > .75, .75 + .25 * (1 - np.exp(-(m - .75) / .25)), m); return np.sqrt(v * (k / np.maximum(m, 1e-6)))
 def neonpano(s):
     """solo per i riflessi: insegne e superfici luminose emettono"""
     [e.inputs[1].__setattr__('default_value', float(k)) for e, k in getattr(s, '_emn', [])]
@@ -143,7 +146,7 @@ def pages(s, out, size=2048):
 def export(s, cell=26):
     export_(s, cell); import subprocess; subprocess.run(['node', f'{ROOT}tools/packgeo.mjs', s.id], env={**os.environ, 'RAW': '/opt/build/raw'}, check=False)
 def export_(s, cell=26):
-    out = f'{ROOT}client/static/maps/{s.id}/'; os.makedirs(out, exist_ok=True); [os.remove(f) for f in glob.glob(out + '[past][0-9]*_[cn].*')]; pages(s, out); sg = lambda a: np.sqrt(np.clip(a / s.scale, 0, 1)); fin = {}
+    out = f'{ROOT}client/static/maps/{s.id}/'; os.makedirs(out, exist_ok=True); [os.remove(f) for f in glob.glob(out + '[past][0-9]*_[cn].*')]; pages(s, out); sg = lambda a: codifica(a, s.scale); fin = {}
     for (m, k), gs in s.groups.items():
         for g in gs:
             n = m; uv = g['UV']

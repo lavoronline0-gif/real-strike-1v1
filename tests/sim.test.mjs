@@ -1,3 +1,4 @@
+import { rayPlayer, PART } from '../shared/hitbox.js';
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { arena } from './arena.mjs'; import { World } from '../shared/collision.js'; import { newPlayerState, giveLoadout, stepPlayer } from '../shared/movement.js'; import { Match } from '../shared/match.js'; import { encodeInputs, decodeInputs, quantInput, encodeSnapshot, decodeSnapshot } from '../shared/protocol.js'; import { W, WLIST } from '../shared/weapons.js'; import { Bot } from '../shared/bot.js'; import { PHASE, EV, B } from '../shared/constants.js';
 const L = { primary: 'm4a1', secondary: 'p9' }; const mk = (l = L) => { const s = newPlayerState(); giveLoadout(s, l); s.eq = 0; return s; }; const I = (o) => ({ b: 0, mx: 0, my: 0, yaw: 0, pitch: 0, w: 0, rt: 0, ...o });
@@ -14,3 +15,12 @@ test('partita a tempo: allo scadere vince chi è in vantaggio', () => { const { 
 test('partita a tempo in parità: spareggio, vince la prossima eliminazione', () => { const { m, a, b, go, kill, evs } = duello('timed'); kill(a, b); kill(b, a); go(320); assert.equal(m.phase, PHASE.LIVE); assert.ok(m.sudden && evs.some((e) => e.e === 'sudden')); kill(b, a); assert.equal(m.phase, PHASE.OVER); assert.equal(m.winner, 2); });
 test('lampo a 3 e deathmatch a 20 eliminazioni', () => { for (const [mode, n] of [['flash', 3], ['dm', 20]]) { const { m, a, b, kill } = duello(mode); for (let i = 0; i < n; i++) { assert.notEqual(m.phase, PHASE.OVER, `${mode}: finita a ${i}`); kill(b, a); } assert.equal(m.phase, PHASE.OVER, mode); assert.equal(m.winner, 2); assert.equal(b.stats.k, n); } });
 test('deathmatch: a 10 minuti si chiude con chi è in vantaggio', () => { const { m, a, b, go, kill } = duello('dm'); kill(b, a); go(605); assert.equal(m.phase, PHASE.OVER); assert.equal(m.winner, 2); });
+
+test('zone colpibili per postura: il colpo vale dove si vede il corpo', () => {
+  const S = { x: 0, y: 0, z: 0, yaw: 0, crouch: 0, slideT: 0, sprint: 0 }, o = { t: -1, part: 0 };
+  const shot = (s, h, fwd = 0) => rayPlayer({ ...S, ...s }, 6, h, -fwd, -1, 0, 0, 50, o).part; // da destra, a quota h, 'fwd' metri davanti al bersaglio (che guarda -Z)
+  assert.equal(shot({}, 1.62), PART.HEAD); assert.equal(shot({}, 1.2), PART.TORSO); assert.equal(shot({}, 0.5), PART.LEGS); assert.equal(shot({}, 1.85), PART.NONE);
+  assert.equal(shot({ crouch: 1 }, 1.11), PART.HEAD); assert.equal(shot({ crouch: 1 }, 0.77), PART.TORSO); assert.equal(shot({ crouch: 1 }, 1.45), PART.NONE);
+  assert.equal(shot({ sprint: 1 }, 1.62, 0.15), PART.HEAD); assert.equal(shot({ sprint: 1 }, 1.62, -0.05), PART.NONE);
+  assert.equal(shot({ crouch: 1, slideT: 0.5 }, 0.62, -0.09), PART.HEAD); assert.equal(shot({ crouch: 1, slideT: 0.5 }, 0.31, -0.24), PART.TORSO); assert.equal(shot({ crouch: 1, slideT: 0.5 }, 0.95), PART.NONE);
+});

@@ -8,13 +8,13 @@ import { rayPlayer, PART } from './hitbox.js';
 import { stepNade, throwNade } from './nade.js';
 
 const MAX_QUEUE = 24, MAX_CREDIT = 18;
-const _d = { x: 0, y: 0, z: 0 }, _a = { yaw: 0, pitch: 0 }, _h = { t: 0, part: 0 }, _r = { x: 0, y: 0, z: 0, yaw: 0, crouch: 0, slideT: 0 };
+const _d = { x: 0, y: 0, z: 0 }, _a = { yaw: 0, pitch: 0 }, _h = { t: 0, part: 0 }, _r = { x: 0, y: 0, z: 0, yaw: 0, crouch: 0, slideT: 0, sprint: 0 };
 
 export class MatchPlayer {
   constructor(id, info) {
     this.id = id; this.name = info.name; this.loadout = sanitizeLoadout(info.loadout); this.nextLoadout = null; this.skin = info.skin; this.connected = true; this.bot = !!info.bot;
     this.s = newPlayerState(); this.queue = []; this.lastSeq = 0; this.credit = MAX_CREDIT; this.last = { b: 0, mx: 0, my: 0, yaw: 0, pitch: 0, w: -1, rt: 0 };
-    this.hist = Array.from({ length: HISTORY_TICKS }, () => ({ t: -1, x: 0, y: 0, z: 0, yaw: 0, crouch: 0, slideT: 0, alive: 0 }));
+    this.hist = Array.from({ length: HISTORY_TICKS }, () => ({ t: -1, x: 0, y: 0, z: 0, yaw: 0, crouch: 0, slideT: 0, sprint: 0, alive: 0 }));
     this.respawnT = 0; this.sinceHurt = 99; this.stats = { k: 0, d: 0, hs: 0, shots: 0, hits: 0, dmg: 0, streak: 0, best: 0 }; this.dropped = 0; this.starve = 0;
   }
 }
@@ -61,7 +61,7 @@ export class Match {
     else if (live) { if (!this.mode.time) this.clock += DT; else { this.clock -= DT; if (this.clock <= 0) { this.clock = 0; this.timeUp(); } } } // senza limite di tempo: durata trascorsa
     for (const p of this.players) this.stepOne(p, live);
     if (live || this.phase === PHASE.OVER) { this.stepNades(); this.stepEnts(); }
-    for (const p of this.players) { const h = p.hist[this.tick % HISTORY_TICKS], s = p.s; h.t = this.tick; h.x = s.x; h.y = s.y; h.z = s.z; h.yaw = s.yaw; h.crouch = s.crouch; h.slideT = s.slideT; h.alive = s.alive; }
+    for (const p of this.players) { const h = p.hist[this.tick % HISTORY_TICKS], s = p.s; h.t = this.tick; h.x = s.x; h.y = s.y; h.z = s.z; h.yaw = s.yaw; h.crouch = s.crouch; h.slideT = s.slideT; h.sprint = s.sprint; h.alive = s.alive; }
   }
 
   stepOne(p, live) {
@@ -86,8 +86,8 @@ export class Match {
 
   rewound(q, rt) { // stato del bersaglio al tick visualizzato dal tiratore
     const now = this.tick, t = clamp(rt || now, now - MAX_REWIND * TICK_RATE, now), t0 = Math.floor(t), f = t - t0, a = q.hist[((t0 % HISTORY_TICKS) + HISTORY_TICKS) % HISTORY_TICKS], b = q.hist[(((t0 + 1) % HISTORY_TICKS) + HISTORY_TICKS) % HISTORY_TICKS]; const s = q.s;
-    if (a.t !== t0) { _r.x = s.x; _r.y = s.y; _r.z = s.z; _r.yaw = s.yaw; _r.crouch = s.crouch; _r.slideT = s.slideT; return s.alive ? _r : null; }
-    if (!a.alive) return null; const c = b.t === t0 + 1 && b.alive ? b : a; _r.x = a.x + (c.x - a.x) * f; _r.y = a.y + (c.y - a.y) * f; _r.z = a.z + (c.z - a.z) * f; _r.yaw = a.yaw; _r.crouch = a.crouch + (c.crouch - a.crouch) * f; _r.slideT = a.slideT; return _r;
+    if (a.t !== t0) { _r.x = s.x; _r.y = s.y; _r.z = s.z; _r.yaw = s.yaw; _r.crouch = s.crouch; _r.slideT = s.slideT; _r.sprint = s.sprint; return s.alive ? _r : null; }
+    if (!a.alive) return null; const c = b.t === t0 + 1 && b.alive ? b : a; _r.x = a.x + (c.x - a.x) * f; _r.y = a.y + (c.y - a.y) * f; _r.z = a.z + (c.z - a.z) * f; _r.yaw = a.yaw; _r.crouch = a.crouch + (c.crouch - a.crouch) * f; _r.slideT = a.slideT; _r.sprint = a.sprint; return _r;
   }
 
   fire(p, i, shot, spread) {

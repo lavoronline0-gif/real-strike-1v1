@@ -5,7 +5,7 @@ import { wById, W } from '../../shared/weapons.js';
 import { World, F_SHOT, F_SIGHT } from '../../shared/collision.js';
 import { curWeapon, curMag, curRes, eyeHeight, currentSpread, pelletAngles } from '../../shared/movement.js';
 import { dirFromAngles, clamp, wrapAngle, lerpAngle } from '../../shared/math.js';
-import { rayPlayer } from '../../shared/hitbox.js';
+import { rayPlayer, chestY } from '../../shared/hitbox.js';
 import { stepNade, throwNade } from '../../shared/nade.js';
 import { F } from '../../shared/protocol.js';
 import { Level } from './gfx/level.js';
@@ -87,7 +87,7 @@ export class Game {
   addNade(n, id, f, own) { const m = this.nPool.find((q) => !q.visible); if (!m) return; m.visible = true; this.nades.push({ ...n, id, f, own, m, r: R() * 6 }); }
   /** colpo del giocatore: effetti immediati; il danno lo decide il server */
   shoot(p, w, shot, spread) {
-    const K = this.K, ex = p.x, ey = p.y + eyeHeight(p), ez = p.z, e = this.S.enemy, H = this.world.hit; e.slideT = e.f & F.SLIDE ? 1 : 0; this.fireT = 0; this.boltI = 0; K.vm.kick(w, p.ads); this.trauma = Math.min(0.5, this.trauma + (w.power > 80 ? 0.22 : 0.035)); this.snd.play(w.key, { v: 0.80, pri: 1, j: 0.03 }); if (!this.inside) this.snd.play(FAR[w.key], { v: 0.20, d: 0.03, lo: 5000 }); this.app.buzz(w.power > 80 ? 30 : w.slot ? 14 : 10); const q = { w, ads: p.ads, pts: [] }; let snd = 0;
+    const K = this.K, ex = p.x, ey = p.y + eyeHeight(p), ez = p.z, e = this.S.enemy, H = this.world.hit; e.slideT = e.f & F.SLIDE ? 1 : 0; e.sprint = e.f & F.SPRINT ? 1 : 0; this.fireT = 0; this.boltI = 0; K.vm.kick(w, p.ads); this.trauma = Math.min(0.5, this.trauma + (w.power > 80 ? 0.22 : 0.035)); this.snd.play(w.key, { v: 0.80, pri: 1, j: 0.03 }); if (!this.inside) this.snd.play(FAR[w.key], { v: 0.20, d: 0.03, lo: 5000 }); this.app.buzz(w.power > 80 ? 30 : w.slot ? 14 : 10); const q = { w, ads: p.ads, pts: [] }; let snd = 0;
     for (let k = 0; k < w.pellets; k++) {
       pelletAngles(p, w, shot, k, spread, _a); dirFromAngles(_a.yaw, _a.pitch, _d); const dx = _d.x, dy = _d.y, dz = _d.z, t = this.world.ray(ex, ey, ez, dx, dy, dz, 160, F_SHOT), wall = t < 0 ? 160 : t, nx = H.nx, ny = H.ny, nz = H.nz, m = H.m; let far = wall;
       if (e.ok && e.alive) { rayPlayer(e, ex, ey, ez, dx, dy, dz, wall, _h); if (_h.t >= 0) { far = _h.t; if (!(e.f & F.SHIELD) && this.S.last.phase === PHASE.LIVE) K.fx.bleed(ex + dx * far, ey + dy * far, ez + dz * far, -dx, -dy * 0.3 + 0.2, -dz, w.pellets > 1 ? 0.7 : 1); q.pts.push(new V3(ex + dx * far, ey + dy * far, ez + dz * far)); continue; } }
@@ -201,8 +201,8 @@ export class Game {
   /** aiuto alla mira (solo touch/gamepad): rallenta la visuale sul bersaglio e lo segue leggermente */
   assist(dt, e, x, y, z, yaw, pitch, alive) {
     const inp = this.inp, s = this.app.prof.s; this.onE = false; let k = 1; inp.auto = false; if (!alive || !e.ok || !e.alive) { inp.aimK = 1; this.aimB = null; this.seen = Math.max(0, this.seen - dt); return; }
-    const h = 1.8 - 0.6 * e.crouch, ty = e.y + h * 0.68, dx = e.x - x, dy = ty - y, dz = e.z - z, dh = Math.hypot(dx, dz), D = Math.hypot(dh, dy), vis = D < 90 && this.world.clear(x, y, z, e.x, ty, e.z, F_SIGHT); if (vis) { this.seen = 1; this.ping = Math.max(this.ping, 0.9); } else this.seen = Math.max(0, this.seen - dt); const by = Math.atan2(-dx, -dz), bp = Math.atan2(dy, dh);
-    e.slideT = e.f & F.SLIDE ? 1 : 0; dirFromAngles(yaw, pitch, _d); const wall = this.world.ray(x, y, z, _d.x, _d.y, _d.z, 160, F_SHOT); this.wallD = wall; rayPlayer(e, x, y, z, _d.x, _d.y, _d.z, wall < 0 ? 160 : wall, _h); this.onE = _h.t >= 0; const tk = inp.touch || inp.gp;
+    e.slideT = e.f & F.SLIDE ? 1 : 0; e.sprint = e.f & F.SPRINT ? 1 : 0; const ty = e.y + chestY(e), dx = e.x - x, dy = ty - y, dz = e.z - z, dh = Math.hypot(dx, dz), D = Math.hypot(dh, dy), vis = D < 90 && this.world.clear(x, y, z, e.x, ty, e.z, F_SIGHT); if (vis) { this.seen = 1; this.ping = Math.max(this.ping, 0.9); } else this.seen = Math.max(0, this.seen - dt); const by = Math.atan2(-dx, -dz), bp = Math.atan2(dy, dh);
+    dirFromAngles(yaw, pitch, _d); const wall = this.world.ray(x, y, z, _d.x, _d.y, _d.z, 160, F_SHOT); this.wallD = wall; rayPlayer(e, x, y, z, _d.x, _d.y, _d.z, wall < 0 ? 160 : wall, _h); this.onE = _h.t >= 0; const tk = inp.touch || inp.gp;
     if (vis && s.assist && tk) { const ay = wrapAngle(by - yaw), ap = bp - pitch, r = Math.atan(0.42 / Math.max(1, D)), cone = r + 0.050 / Math.max(1, inp.zoom), d = Math.hypot(ay * Math.cos(pitch), ap * 0.55); if (d < cone) { const q = 1 - d / cone; k = 1 - 0.50 * Math.min(1, q * 1.8); if (this.aimB && (inp.t.size > 0 || inp.gp)) { const vy = clamp(wrapAngle(by - this.aimB[0]), -0.06, 0.06), vp = clamp(bp - this.aimB[1], -0.04, 0.04), g = 0.42 * Math.min(1, q * 1.6); inp.yaw = wrapAngle(inp.yaw + vy * g); inp.pitch = clamp(inp.pitch + vp * g * 0.7, -1.5, 1.5); } } this.aimB = [by, bp]; } else this.aimB = null; inp.aimK = k; if (s.autofire && tk && this.onE) { this.afT = (this.afT || 0) + dt; inp.auto = this.afT > 0.09; } else this.afT = 0;
   }
   ui(dt, p, w, ads, scoped, x, y, z, yaw, pitch, e, nw, last, alive) {
